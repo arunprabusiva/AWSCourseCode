@@ -1,0 +1,16 @@
+{
+  "name": "aws-course-code",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Code for AWS from Zero to Production (CloudSchool): the Thendral Tasks app, labs and the lab tool.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tools/lab/test/lab.test.mjs && cd app/api && node --test",
+    "test:frontend": "cd app/frontend && npm test",
+    "test:jobs": "cd app/jobs && python -m unittest discover -s tests",
+    "lab": "node tools/lab/cli.mjs"
+  },
+  "license": "MIT"
+}

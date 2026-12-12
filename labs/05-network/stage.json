@@ -1,0 +1,12 @@
+{
+  "stage": 5,
+  "slug": "network",
+  "title": "A network of our own",
+  "summary": "Build tt-vpc with the IPv4 range on your variant card: two public subnets (tt-public-a, tt-public-b) and two private subnets (tt-private-a, tt-private-b) in two Availability Zones, an internet gateway (tt-igw) and a public route table (tt-public-rt) that sends 0.0.0.0/0 to it. Private subnets get no route to the internet.",
+  "lessonKey": "s05-lab",
+  "requires": [],
+  "costClass": "free",
+  "creates": ["tt-vpc", "tt-public-a", "tt-public-b", "tt-private-a", "tt-private-b", "tt-igw", "tt-public-rt"],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

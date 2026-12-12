@@ -1,2 +1,64 @@
-# AWSCourseCode
+# AWS from Zero to Production: course code
 
+Everything you run in the CloudSchool course **AWS from Zero to Production**:
+the sample app, the labs and the `lab` helper. The course pages explain each
+step; this repository holds the code, so you always run the real thing.
+
+## What is here
+
+| Folder | What it is | First used |
+| --- | --- | --- |
+| [`app/frontend`](app/frontend) | **Thendral Tasks** web frontend (React) | stage 4 |
+| [`app/api`](app/api) | Thendral Tasks REST API (Node.js), in memory or PostgreSQL | stage 4 |
+| [`app/jobs`](app/jobs) | Background jobs (Python, AWS Lambda) | stage 19 |
+| [`labs`](labs) | One folder per lab: checks, variants, cleanup, incident drills | stage 5 |
+| [`checkpoints`](checkpoints) | CloudFormation templates that build "the result of stage N" | stage 6 |
+| [`tools/lab`](tools/lab) | The `lab` helper (Node.js, no npm packages; uses the AWS CLI) | stage 5 |
+
+Each stage of the course has a git tag (`stage-04`, `stage-10`, …), so you can
+jump to any point and see exactly what changed: `git diff stage-09 stage-10`.
+
+## Run the app on your computer (stage 4)
+
+You need [Node.js 20 or later](https://nodejs.org/).
+
+```bash
+cd app/frontend && npm install && npm run build   # builds the React app into dist/
+cd ../api && node server.js                       # http://localhost:3000
+```
+
+The API keeps tasks in memory until you give it a database
+(`DATABASE_URL=postgres://…`, stage 10). See [app/api/README.md](app/api/README.md).
+
+## Labs
+
+Labs run in **your own AWS account**. Read [SAFETY.md](SAFETY.md) first, then
+[SETUP.md](SETUP.md). In short, in AWS CloudShell:
+
+```bash
+git clone https://github.com/arunprabusiva/AWSCourseCode.git aws-course
+cd aws-course
+./lab init --name "Your Name"
+./lab start 5        # your task card
+./lab verify 5       # read-only checks of what you built
+./lab cleanup 5      # delete what the stage created
+```
+
+Every lab says what it costs before it creates anything. Labs marked **Watch**
+are walkthroughs only: nothing is created in your account.
+
+| Badge | Meaning |
+| --- | --- |
+| Hands-on (free) | Built in your account within the Free Tier and new-account credits |
+| Watch | A walkthrough with real output; nothing to build |
+| Optional, costs money | For those who want to try it, with a cost note and cleanup |
+
+## Tests
+
+```bash
+npm test                 # lab helper + API (no AWS, no internet)
+npm run test:frontend    # React app
+npm run test:jobs        # Python Lambda jobs
+```
+
+Licence: MIT.

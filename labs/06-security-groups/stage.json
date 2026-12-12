@@ -1,0 +1,14 @@
+{
+  "stage": 6,
+  "slug": "security-groups",
+  "title": "Security groups",
+  "summary": "Build two security groups in tt-vpc: tt-web-sg for the web server (inbound rules from your variant card, no SSH) and tt-db-sg for the database (PostgreSQL 5432 only from tt-web-sg). Tag both Project=ThendralTasks, Stage=06.",
+  "lessonKey": "s06-lab",
+  "breakfixKey": "s06-breakfix",
+  "requires": [5],
+  "checkpoint": "after-stage-05",
+  "costClass": "free",
+  "creates": ["tt-web-sg", "tt-db-sg"],
+  "breakfix": true,
+  "minLabVersion": "1.0.0"
+}

@@ -1,0 +1,6 @@
+{
+  "steps": [
+    { "type": "securityGroups", "vpc": "tt-vpc", "names": ["tt-db-sg", "tt-web-sg"] }
+  ],
+  "breakfixStacks": ["tt-s06-breakfix"]
+}

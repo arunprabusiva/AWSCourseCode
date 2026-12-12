@@ -1,0 +1,34 @@
+{
+  "order": {
+    "A": ["wrong-port", "nacl-ephemeral", "no-route", "wrong-source"],
+    "B": ["wrong-source", "no-route", "wrong-port", "nacl-ephemeral"],
+    "C": ["nacl-ephemeral", "wrong-port", "wrong-source", "no-route"],
+    "D": ["no-route", "wrong-source", "nacl-ephemeral", "wrong-port"]
+  },
+  "scenarios": {
+    "wrong-port": {
+      "template": "wrong-port.yaml",
+      "params": ["MyIpCidr"],
+      "costClass": "small",
+      "ticket": "The new Thendral Tasks test server was set up this morning and is running, but its page does not load from your terminal. Only you should be able to open it."
+    },
+    "wrong-source": {
+      "template": "wrong-source.yaml",
+      "params": ["MyIpCidr", "WrongCidr"],
+      "costClass": "small",
+      "ticket": "A colleague opened the Thendral Tasks test server to your IP address only, as asked. The server is running, but the page does not load for you."
+    },
+    "nacl-ephemeral": {
+      "template": "nacl-ephemeral.yaml",
+      "params": ["MyIpCidr"],
+      "costClass": "small",
+      "ticket": "The network team 'hardened' the Thendral Tasks test subnet yesterday. The security group looks right, the server is running, but the page now times out for you."
+    },
+    "no-route": {
+      "template": "no-route.yaml",
+      "params": ["MyIpCidr"],
+      "costClass": "small",
+      "ticket": "The Thendral Tasks test server has a public IP address and its security group allows you in, but the page does not load. Nobody changed the security group."
+    }
+  }
+}

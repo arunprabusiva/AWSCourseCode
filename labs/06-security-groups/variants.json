@@ -1,0 +1,57 @@
+{
+  "variants": [
+    {
+      "id": "A",
+      "summary": "Public launch",
+      "params": {
+        "webInbound": [{ "protocol": "tcp", "from": 80, "to": 80, "source": "0.0.0.0/0" }]
+      },
+      "card": [
+        "Marketing wants Thendral Tasks open to everyone on the internet.",
+        "tt-web-sg inbound: HTTP (TCP 80) from anywhere, IPv4 0.0.0.0/0. Nothing else.",
+        "tt-db-sg inbound:  PostgreSQL (TCP 5432) from tt-web-sg. Nothing else."
+      ]
+    },
+    {
+      "id": "B",
+      "summary": "Internal preview, your IP only",
+      "params": {
+        "webInbound": [{ "protocol": "tcp", "from": 80, "to": 80, "source": "<myip>/32" }]
+      },
+      "card": [
+        "Product wants a quiet preview before launch: only you may open the site.",
+        "tt-web-sg inbound: HTTP (TCP 80) from your IP only, <myIp>/32. Nothing else.",
+        "tt-db-sg inbound:  PostgreSQL (TCP 5432) from tt-web-sg. Nothing else.",
+        "Your IP is where you ran lab start. If it changes, run: lab start 6 --refresh-ip"
+      ]
+    },
+    {
+      "id": "C",
+      "summary": "Public, HTTPS ready",
+      "params": {
+        "webInbound": [
+          { "protocol": "tcp", "from": 80, "to": 80, "source": "0.0.0.0/0" },
+          { "protocol": "tcp", "from": 443, "to": 443, "source": "0.0.0.0/0" }
+        ]
+      },
+      "card": [
+        "Security wants HTTPS ready for stage 14 from day one.",
+        "tt-web-sg inbound: HTTP (TCP 80) and HTTPS (TCP 443) from anywhere, IPv4 0.0.0.0/0. Nothing else.",
+        "tt-db-sg inbound:  PostgreSQL (TCP 5432) from tt-web-sg. Nothing else."
+      ]
+    },
+    {
+      "id": "D",
+      "summary": "Partner preview",
+      "params": {
+        "webInbound": [{ "protocol": "tcp", "from": 80, "to": 80, "source": "198.51.100.0/24" }]
+      },
+      "card": [
+        "A partner company tests Thendral Tasks before launch from its office network.",
+        "tt-web-sg inbound: HTTP (TCP 80) from the partner's range 198.51.100.0/24. Nothing else.",
+        "tt-db-sg inbound:  PostgreSQL (TCP 5432) from tt-web-sg. Nothing else.",
+        "(198.51.100.0/24 is a range reserved for documentation, so you will not reach the site yourself. That is expected.)"
+      ]
+    }
+  ]
+}

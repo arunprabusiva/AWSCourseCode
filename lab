@@ -1,0 +1,3 @@
+#!/usr/bin/env node
+// Launcher for the course lab tool. Run ./lab help (or: node lab help).
+import("./tools/lab/cli.mjs").then(({ main }) => main(process.argv.slice(2))).then((code) => process.exit(code));

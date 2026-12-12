@@ -1,0 +1,5 @@
+{
+  "steps": [
+    { "type": "vpc", "name": "tt-vpc" }
+  ]
+}

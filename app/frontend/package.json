@@ -1,0 +1,25 @@
+{
+  "name": "thendral-tasks-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "React frontend for Thendral Tasks, the sample app of AWS from Zero to Production.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^25.0.1",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  },
+  "license": "MIT"
+}

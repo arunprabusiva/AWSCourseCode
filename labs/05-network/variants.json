@@ -1,0 +1,10 @@
+{
+  "variants": [
+    { "id": "A", "summary": "10.0.0.0/16", "params": { "vpcCidr": "10.0.0.0/16", "prefix": "10.0" },
+      "card": ["tt-vpc IPv4 range: 10.0.0.0/16.", "Subnets: tt-public-a 10.0.0.0/24, tt-public-b 10.0.1.0/24, tt-private-a 10.0.2.0/24, tt-private-b 10.0.3.0/24.", "Put each -a subnet in your Region's first Availability Zone and each -b subnet in the second."] },
+    { "id": "B", "summary": "10.20.0.0/16", "params": { "vpcCidr": "10.20.0.0/16", "prefix": "10.20" },
+      "card": ["tt-vpc IPv4 range: 10.20.0.0/16 (the office network already uses 10.0.x.x).", "Subnets: tt-public-a 10.20.0.0/24, tt-public-b 10.20.1.0/24, tt-private-a 10.20.2.0/24, tt-private-b 10.20.3.0/24.", "Put each -a subnet in your Region's first Availability Zone and each -b subnet in the second."] },
+    { "id": "C", "summary": "10.50.0.0/16", "params": { "vpcCidr": "10.50.0.0/16", "prefix": "10.50" },
+      "card": ["tt-vpc IPv4 range: 10.50.0.0/16 (Arul Knits' VPN uses 10.0 and 10.20).", "Subnets: tt-public-a 10.50.0.0/24, tt-public-b 10.50.1.0/24, tt-private-a 10.50.2.0/24, tt-private-b 10.50.3.0/24.", "Put each -a subnet in your Region's first Availability Zone and each -b subnet in the second."] }
+  ]
+}
