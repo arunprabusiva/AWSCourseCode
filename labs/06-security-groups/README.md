@@ -10,7 +10,7 @@ Two security groups in `tt-vpc`, which later stages reuse:
 | Group | For | Inbound |
 |---|---|---|
 | `tt-web-sg` | the web server (stage 7 on) | from your variant card; **no** port 22 |
-| `tt-db-sg` | the database (stage 11) | PostgreSQL, TCP 5432, **only from `tt-web-sg`** |
+| `tt-db-sg` | the database (stage 10 on) | PostgreSQL, TCP 5432, **only from `tt-web-sg`** |
 
 Tag both `Project=ThendralTasks`, `Stage=06`.
 

@@ -1,7 +1,31 @@
 {
   "after-stage-05": {
     "description": "The Thendral Tasks network at the end of stage 5: tt-vpc with two public and two private subnets in two Availability Zones, an internet gateway and a public route table.",
-    "creates": ["tt-vpc", "tt-public-a", "tt-public-b", "tt-private-a", "tt-private-b", "tt-igw", "tt-public-rt"],
+    "creates": [
+      "tt-vpc",
+      "tt-public-a",
+      "tt-public-b",
+      "tt-private-a",
+      "tt-private-b",
+      "tt-igw",
+      "tt-public-rt"
+    ],
+    "costClass": "free",
+    "params": []
+  },
+  "after-stage-06": {
+    "description": "The Thendral Tasks network at the end of stage 6: the stage 5 network plus tt-web-sg (HTTP from anywhere, variant A, no SSH) and tt-db-sg (PostgreSQL only from tt-web-sg).",
+    "creates": [
+      "tt-vpc",
+      "tt-public-a",
+      "tt-public-b",
+      "tt-private-a",
+      "tt-private-b",
+      "tt-igw",
+      "tt-public-rt",
+      "tt-web-sg",
+      "tt-db-sg"
+    ],
     "costClass": "free",
     "params": []
   }

@@ -35,7 +35,7 @@
         ]
       },
       "card": [
-        "Security wants HTTPS ready for stage 14 from day one.",
+        "Security wants HTTPS ready for stage 26 from day one.",
         "tt-web-sg inbound: HTTP (TCP 80) and HTTPS (TCP 443) from anywhere, IPv4 0.0.0.0/0. Nothing else.",
         "tt-db-sg inbound:  PostgreSQL (TCP 5432) from tt-web-sg. Nothing else."
       ]
