@@ -15,8 +15,9 @@ step; this repository holds the code, so you always run the real thing.
 | [`checkpoints`](checkpoints) | CloudFormation templates that build "the result of stage N" | stage 6 |
 | [`tools/lab`](tools/lab) | The `lab` helper (Node.js, no npm packages; uses the AWS CLI) | stage 5 |
 
-Each stage of the course has a git tag (`stage-04`, `stage-10`, …), so you can
-jump to any point and see exactly what changed: `git diff stage-09 stage-10`.
+More folders arrive as the course grows: [`app/deploy`](app/deploy) holds the
+one-server deployment files (stage 10) and [`infra/terraform`](infra/terraform)
+the Terraform version of the network (stage 20).
 
 ## Run the app on your computer (stage 4)
 
@@ -49,7 +50,8 @@ are walkthroughs only: nothing is created in your account.
 
 | Badge | Meaning |
 | --- | --- |
-| Hands-on (free) | Built in your account within the Free Tier and new-account credits |
+| Hands-on (free) | Built in your account within the Free Tier, or with services that cost nothing |
+| Hands-on (uses a little of your credits) | A small cost while it runs; the lab ends with cleanup |
 | Watch | A walkthrough with real output; nothing to build |
 | Optional, costs money | For those who want to try it, with a cost note and cleanup |
 

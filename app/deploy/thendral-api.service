@@ -1,0 +1,22 @@
+# systemd unit for the Thendral Tasks API on one EC2 server (stage 10).
+# Install:  sudo cp thendral-api.service /etc/systemd/system/
+#           sudo systemctl daemon-reload && sudo systemctl enable --now thendral-api
+[Unit]
+Description=Thendral Tasks API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=thendral
+WorkingDirectory=/opt/thendral/api
+ExecStart=/usr/bin/node server.js
+Environment=PORT=3000
+Environment=APP_ENV=prod
+Environment=FRONTEND_DIR=/opt/thendral/frontend/dist
+# Stage 10 keeps DATABASE_URL in this root-only file; stage 13 moves it to Parameter Store.
+EnvironmentFile=-/etc/thendral/api.env
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
