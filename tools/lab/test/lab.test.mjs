@@ -301,6 +301,7 @@ test("cleanup --all deletes incidents, then hand-made groups, then the checkpoin
     { match: ["ec2", "describe-route-tables"], response: { RouteTables: [] } },
     { match: ["ec2", "delete-vpc"], text: "" },
     // Stages 21-27 have nothing left either.
+    { match: ["eks", "describe-cluster"], error: "nope", code: "ResourceNotFoundException" },
     { match: ["sts", "get-caller-identity"], response: { Account: "111122223333" } },
     { match: ["s3api", "head-bucket"], error: "Not Found", code: "404" },
     { match: ["deploy", "get-application"], error: "nope", code: "ApplicationDoesNotExistException" },

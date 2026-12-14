@@ -4,7 +4,8 @@
 //
 // Exit codes: 0 pass, 1 checks failed, 2 usage error, 3 AWS/auth error,
 // 4 a safety guard refused.
-import { CLEANUP_TYPES, revokeReferences } from "./cleanup-types.mjs";
+import { CLEANUP_TYPES, revokeReferences, deleteSecurityGroup } from "./cleanup-types.mjs";
+import { findLeftovers, HOURLY } from "./leftovers.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -517,7 +518,7 @@ async function cleanupHandMade(aws, stage, n) {
         for (const sg of found.SecurityGroups || []) {
           try {
             if (step.revokeReferences) await revokeReferences(aws, vpc.VpcId, sg.GroupId, out);
-            await aws(["ec2", "delete-security-group", "--group-id", sg.GroupId], { json: false });
+            await deleteSecurityGroup(aws, sg.GroupId, out);
             out(`  deleted security group ${name} (${sg.GroupId})`);
           } catch (e) {
             problems.push(`${name} (${sg.GroupId}): ${e.message}`);
@@ -608,14 +609,19 @@ async function cmdLeftovers() {
   const result = await aws(["resourcegroupstaggingapi", "get-resources", "--tag-filters", "Key=Project,Values=ThendralTasks"]);
   const arns = (result.ResourceTagMappingList || []).map((r) => r.ResourceARN);
   const stacks = await liveStacks(aws);
-  if (!arns.length && !stacks.length) {
+  const stages = listStages().reverse().map((n) => ({ n, stage: findStage(n) })).filter((x) => x.stage);
+  const named = await findLeftovers(aws, stages);
+  if (!arns.length && !stacks.length && !named.length) {
     out(`No course resources found in ${config.region}.`);
     return EXIT.OK;
   }
   out(`Course resources still in ${config.region}:`);
   for (const s of stacks) out(`  stack     ${s.StackName} (${s.StackStatus})`);
-  for (const arn of arns) out(`  resource  ${arn.replace(/:\d{12}:/, `:${maskAccount(config.accountId)}:`)}`);
-  out("Recently deleted resources can show here for a short while. Resources you created without the Project tag do not show.");
+  for (const f of named) out(`  stage ${pad(f.stage)}  ${f.what}  [${f.billing}]`);
+  for (const arn of arns) out(`  tagged    ${arn.replace(/:\d{12}:/, `:${maskAccount(config.accountId)}:`)}`);
+  const hourly = named.filter((f) => f.billing === HOURLY);
+  if (hourly.length) out(`${hourly.length} of these cost money every hour. Remove them with: lab cleanup <stage>, or lab cleanup --all`);
+  out("Recently deleted resources can show here for a short while. Things you named differently from the course do not show.");
   return EXIT.FAILED;
 }
 
@@ -631,7 +637,7 @@ const HELP = `lab: course lab helper (${"version"})
   lab breakfix NN [incident]     start an incident lab                        (creates resources)
   lab cleanup NN [--breakfix]    delete what stage NN created                 (deletes resources)
   lab cleanup --all              delete everything the labs created           (deletes resources)
-  lab leftovers                  list resources tagged Project=ThendralTasks
+  lab leftovers                  list course resources still in the account, by name and by tag, with how each is billed
   lab version
 
 Commands that create or delete resources ask first; --yes skips the question.`;

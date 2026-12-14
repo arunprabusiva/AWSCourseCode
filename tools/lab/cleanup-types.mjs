@@ -411,3 +411,30 @@ Object.assign(CLEANUP_TYPES, {
     },
   },
 });
+
+/**
+ * Delete a security group, retrying for about 90 seconds while AWS still reports it in use: network
+ * interfaces of a just-deleted ECS service, load balancer or instance take a moment to go.
+ */
+export async function deleteSecurityGroup(aws, groupId, log, { tries = 7 } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      await aws(["ec2", "delete-security-group", "--group-id", groupId], { json: false });
+      return;
+    } catch (e) {
+      if (e.code !== "DependencyViolation" || i >= tries) throw e;
+      if (i === 1) log(`  ${groupId} is still in use by a network interface that is going away; retrying`);
+      await sleep(pollMs());
+    }
+  }
+}
+
+CLEANUP_TYPES.eks = {
+  describe: (s) => `EKS cluster ${s.cluster}: the lab tool does not delete it. Delete the Ingress and workloads first, then run: eksctl delete cluster --name ${s.cluster} --wait`,
+  async run(aws, step, log) {
+    const c = await orNull(aws, ["eks", "describe-cluster", "--name", step.cluster], ["ResourceNotFoundException"]);
+    if (!c) return [];
+    log(`  EKS cluster ${step.cluster} still exists: delete the Ingress and workloads (kubectl delete -f k8s/ ...), then: eksctl delete cluster --name ${step.cluster} --wait`);
+    return [`${step.cluster} is still running; delete it with eksctl as the stage 25 lab shows`];
+  },
+};
