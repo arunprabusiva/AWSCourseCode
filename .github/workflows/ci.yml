@@ -52,3 +52,5 @@ jobs:
           ansible-playbook --syntax-check -i config/inventory.ini config/web.yml
       - name: Shell scripts
         run: shellcheck $(git ls-files '*.sh')
+      - name: Python scripts compile
+        run: python -m py_compile app/deploy/fetch-config.py
