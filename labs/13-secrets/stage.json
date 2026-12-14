@@ -1,0 +1,14 @@
+{
+  "stage": 13,
+  "slug": "secrets",
+  "title": "Secrets out of the code",
+  "summary": "/tt/prod/database-url is a SecureString; tt-ec2-ssm-role reads parameters only under /tt/prod/; the app on tt-web-1 still uses PostgreSQL with the URL fetched at start-up.",
+  "lessonKey": "s13-lab",
+  "requires": [
+    10
+  ],
+  "costClass": "small",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

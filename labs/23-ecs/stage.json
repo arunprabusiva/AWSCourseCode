@@ -1,0 +1,19 @@
+{
+  "stage": 23,
+  "slug": "ecs",
+  "title": "Containers on ECS",
+  "summary": "tt-api in tt-cluster runs on Fargate with at least 2 tasks, the circuit breaker with rollback, only tt-api-task-sg (3000 from tt-alb-sg only), secrets by reference, two healthy IP targets in tt-api-tg, and tt-web-asg runs no servers.",
+  "lessonKey": "s23-lab",
+  "requires": [
+    21
+  ],
+  "costClass": "billable",
+  "creates": [
+    "tt-cluster",
+    "tt-api",
+    "tt-api-tg",
+    "tt-api-task-sg"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

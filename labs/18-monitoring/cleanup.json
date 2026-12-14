@@ -1,0 +1,31 @@
+{
+  "steps": [
+    {
+      "type": "monitoring",
+      "alarms": [
+        "tt-unhealthy-hosts",
+        "tt-alb-5xx",
+        "tt-db-storage"
+      ],
+      "dashboards": [
+        "thendral-prod"
+      ],
+      "rules": [
+        "tt-sg-changes"
+      ],
+      "trails": [
+        "tt-trail"
+      ],
+      "topics": [
+        "tt-alerts"
+      ]
+    },
+    {
+      "type": "securityGroups",
+      "vpc": "tt-vpc",
+      "names": [
+        "tt-test-sg"
+      ]
+    }
+  ]
+}

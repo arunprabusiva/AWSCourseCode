@@ -300,6 +300,19 @@ test("cleanup --all deletes incidents, then hand-made groups, then the checkpoin
     { match: ["ec2", "describe-subnets"], response: { Subnets: [] } },
     { match: ["ec2", "describe-route-tables"], response: { RouteTables: [] } },
     { match: ["ec2", "delete-vpc"], text: "" },
+    // Stages 14-18 have nothing left in this account.
+    { match: ["rds", "describe-db-instances"], error: "not found", code: "DBInstanceNotFound" },
+    { match: ["elbv2", "describe-load-balancers"], error: "not found", code: "LoadBalancerNotFound" },
+    { match: ["elbv2", "describe-target-groups"], error: "not found", code: "TargetGroupNotFound" },
+    { match: ["autoscaling", "describe-auto-scaling-groups"], response: { AutoScalingGroups: [] } },
+    { match: ["ec2", "describe-launch-templates"], error: "not found", code: "InvalidLaunchTemplateName.NotFoundException" },
+    { match: ["ec2", "describe-images"], response: { Images: [] } },
+    { match: ["ec2", "describe-security-groups"], response: { SecurityGroups: [] } },
+    { match: ["cloudwatch", "describe-alarms"], response: { MetricAlarms: [] } },
+    { match: ["cloudwatch", "list-dashboards"], response: { DashboardEntries: [] } },
+    { match: ["events", "describe-rule"], error: "not found", code: "ResourceNotFoundException" },
+    { match: ["cloudtrail", "describe-trails"], response: { trailList: [] } },
+    { match: ["sns", "list-topics"], response: { Topics: [] } },
   ]);
   assert.equal(await main(["cleanup", "--all", "--yes"]), 0, printed);
   const calls = fs.readFileSync(process.env.LAB_FAKE_AWS_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));

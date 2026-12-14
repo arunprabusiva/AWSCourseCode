@@ -155,3 +155,33 @@ export async function groupNames(aws, ids) {
   const out = await aws(["ec2", "describe-security-groups", "--group-ids", ...ids]);
   return Object.fromEntries((out.SecurityGroups || []).map((g) => [g.GroupId, g.GroupName]));
 }
+
+const asList = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
+
+/** A policy document (object, JSON text or URL-encoded JSON) as a list of Allow/Deny statements. */
+export function statements(doc) {
+  let d = doc;
+  if (typeof d === "string") d = JSON.parse(d.trim().startsWith("%") || d.includes("%7B") ? decodeURIComponent(d) : d);
+  return asList(d?.Statement).map((s) => ({ ...s, Action: asList(s.Action), Resource: asList(s.Resource) }));
+}
+
+/** Every inline policy of a role, as { name, statements }. */
+export async function inlinePolicies(aws, role) {
+  const list = await aws(["iam", "list-role-policies", "--role-name", role]);
+  const out = [];
+  for (const name of list.PolicyNames || []) {
+    const p = await aws(["iam", "get-role-policy", "--role-name", role, "--policy-name", name]);
+    out.push({ name, statements: statements(p.PolicyDocument) });
+  }
+  return out;
+}
+
+/** Allow statements that grant "*" or "service:*", or iam:PassRole on any resource. */
+export function tooWide(stmts) {
+  const problems = [];
+  for (const s of stmts.filter((x) => x.Effect === "Allow")) {
+    for (const a of s.Action) if (a === "*" || /^[a-z0-9-]+:\*$/i.test(a)) problems.push(`${a} is allowed`);
+    if (s.Action.some((a) => /^iam:(PassRole|\*)$/i.test(a)) && s.Resource.includes("*")) problems.push("iam:PassRole on every role");
+  }
+  return [...new Set(problems)];
+}
