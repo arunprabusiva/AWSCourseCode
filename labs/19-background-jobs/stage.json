@@ -1,0 +1,17 @@
+{
+  "stage": 19,
+  "slug": "background-jobs",
+  "title": "Jobs that run without a server",
+  "summary": "tt-weekly-export is configured by environment (no secrets), its role allows only what the export needs, the weekly cron schedule is enabled and targets it, an export is in the private bucket tt-exports-<account>, and an alarm on its Errors notifies someone.",
+  "lessonKey": "s19-lab",
+  "requires": [
+    18
+  ],
+  "costClass": "free",
+  "creates": [
+    "tt-weekly-export",
+    "tt-exports"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

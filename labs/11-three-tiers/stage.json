@@ -1,0 +1,20 @@
+{
+  "stage": 11,
+  "slug": "three-tiers",
+  "title": "Three tiers and a test environment",
+  "summary": "tt-test-api and tt-test-db have no public address; tt-private-rt has no internet route and is associated with the private subnets; tt-db-sg allows only 5432 from tt-api-sg and 22 from tt-eice-sg; tt-api-sg is closed to the internet; the app answers through tt-test-web with PostgreSQL.",
+  "lessonKey": "s11-lab",
+  "requires": [
+    10
+  ],
+  "costClass": "small",
+  "creates": [
+    "tt-test-web",
+    "tt-test-api",
+    "tt-test-db",
+    "tt-private-rt",
+    "tt-eice"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

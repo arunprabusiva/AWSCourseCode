@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test tools/lab/test/lab.test.mjs tools/lab/test/stages.test.mjs tools/lab/test/stages-14-18.test.mjs tools/lab/test/stages-13-27.test.mjs tools/lab/test/cleanup-14-18.test.mjs && cd app/api && node --test",
+    "test": "node --test tools/lab/test/lab.test.mjs tools/lab/test/stages.test.mjs tools/lab/test/stages-14-18.test.mjs tools/lab/test/stages-13-27.test.mjs tools/lab/test/cleanup-14-18.test.mjs tools/lab/test/stages-11-28.test.mjs && cd app/api && node --test",
     "test:frontend": "cd app/frontend && npm test",
     "test:jobs": "cd app/jobs && python -m unittest discover -s tests",
     "lab": "node tools/lab/cli.mjs"

@@ -1,0 +1,16 @@
+{
+  "stage": 22,
+  "slug": "docker",
+  "title": "Docker images",
+  "summary": "The ECR repository tt-api has immutable tags and scan on push, and holds at least one image tagged with a commit; critical scan findings on the newest image are a warning.",
+  "lessonKey": "s22-lab",
+  "requires": [
+    21
+  ],
+  "costClass": "free",
+  "creates": [
+    "tt-api"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

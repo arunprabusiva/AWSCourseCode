@@ -1,0 +1,14 @@
+{
+  "stage": 28,
+  "slug": "capstone",
+  "title": "Launch Thendral Tasks",
+  "summary": "The final architecture, using the earlier stages' checks: tt-db (14), alarms and trail (18), the GitHub deploy trust (21), the ECS service (23), CloudFront and HTTPS (26) and the defence layers (27).",
+  "lessonKey": "s28-build",
+  "requires": [
+    27
+  ],
+  "costClass": "billable",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}
