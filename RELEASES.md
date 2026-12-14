@@ -10,6 +10,7 @@ the minor number.
 | **v12** | 12 | `config/`: the Ansible playbook, its Nginx template and an inventory |
 | **v13** | 13 | `app/deploy/fetch-config.sh` and `parameter-store.conf`: `DATABASE_URL` from Parameter Store at every start |
 | **v14** | 14–19 | `app/deploy/fetch-config.py` and `rds-secret.conf`: `DATABASE_URL` built from the RDS-managed secret |
+| **v20** | 20 | `infra/cloudformation/network.yaml` (the Terraform network was already in `infra/terraform`) |
 
 More releases are added as the course goes on; each row says what arrived.
 

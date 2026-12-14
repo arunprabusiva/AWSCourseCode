@@ -45,7 +45,7 @@ jobs:
       - name: Lint CloudFormation templates
         run: |
           pip install cfn-lint
-          cfn-lint checkpoints/*.yaml labs/*/breakfix/*.yaml
+          cfn-lint checkpoints/*.yaml labs/*/breakfix/*.yaml infra/cloudformation/*.yaml
       - name: Ansible syntax check
         run: |
           pip install ansible-core

@@ -3,3 +3,4 @@
 
 # Shell scripts run on Linux servers and runners: always LF
 *.sh text eol=lf
+*.py text eol=lf
