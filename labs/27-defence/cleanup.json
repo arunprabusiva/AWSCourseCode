@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "type": "monitoring",
+      "rules": [
+        "tt-guardduty-high"
+      ]
+    },
+    {
+      "type": "note",
+      "text": "GuardDuty and Security Hub are left as they are: turning off a security service is your decision. To stop their charges: GuardDuty → Settings → Disable; Security Hub → Settings → Disable. The access analyzer is free; keep it."
+    }
+  ]
+}

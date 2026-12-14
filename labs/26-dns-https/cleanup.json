@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "type": "cloudFront",
+      "originContains": "tt-frontend-"
+    },
+    {
+      "type": "waf",
+      "names": [
+        "tt-web-acl"
+      ]
+    },
+    {
+      "type": "buckets",
+      "names": [
+        "tt-frontend-{accountId}"
+      ]
+    },
+    {
+      "type": "note",
+      "text": "If you did Part B: the domain stays registered. Delete its alias records and the hosted zone yourself if you will not use it (the hosted zone costs a little each month), and keep auto-renew off."
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "steps": [
+    {
+      "type": "codeDeploy",
+      "applications": [
+        "tt-web"
+      ]
+    },
+    {
+      "type": "roles",
+      "names": [
+        "tt-github-deploy",
+        "tt-codedeploy-role"
+      ]
+    },
+    {
+      "type": "buckets",
+      "names": [
+        "tt-artifacts-{accountId}"
+      ]
+    },
+    {
+      "type": "images",
+      "names": [
+        "tt-web-v2"
+      ]
+    },
+    {
+      "type": "note",
+      "text": "In your fork, disable the deploy workflow (Actions → deploy → Disable workflow), or the next merge fails trying to use the deleted role."
+    }
+  ]
+}

@@ -300,6 +300,17 @@ test("cleanup --all deletes incidents, then hand-made groups, then the checkpoin
     { match: ["ec2", "describe-subnets"], response: { Subnets: [] } },
     { match: ["ec2", "describe-route-tables"], response: { RouteTables: [] } },
     { match: ["ec2", "delete-vpc"], text: "" },
+    // Stages 21-27 have nothing left either.
+    { match: ["sts", "get-caller-identity"], response: { Account: "111122223333" } },
+    { match: ["s3api", "head-bucket"], error: "Not Found", code: "404" },
+    { match: ["deploy", "get-application"], error: "nope", code: "ApplicationDoesNotExistException" },
+    { match: ["iam", "get-role"], error: "nope", code: "NoSuchEntity" },
+    { match: ["ecs", "describe-services"], error: "nope", code: "ClusterNotFoundException" },
+    { match: ["ecs", "describe-clusters"], response: { clusters: [] } },
+    { match: ["logs", "describe-log-groups"], response: { logGroups: [] } },
+    { match: ["ecr", "describe-repositories"], error: "nope", code: "RepositoryNotFoundException" },
+    { match: ["cloudfront", "list-distributions"], response: { DistributionList: {} } },
+    { match: ["wafv2", "list-web-acls"], response: { WebACLs: [] } },
     // Stages 14-18 have nothing left in this account.
     { match: ["rds", "describe-db-instances"], error: "not found", code: "DBInstanceNotFound" },
     { match: ["elbv2", "describe-load-balancers"], error: "not found", code: "LoadBalancerNotFound" },

@@ -200,3 +200,214 @@ export async function revokeReferences(aws, vpcId, groupId, log) {
     log(`  removed ${perms.length} rule(s) in ${g.GroupName} that allowed traffic from the group being deleted`);
   }
 }
+
+// ---- stages 21–27 -----------------------------------------------------------
+
+async function accountId(aws) {
+  const me = await aws(["sts", "get-caller-identity"]);
+  return me.Account;
+}
+const fill = (name, account) => name.replace("{accountId}", account);
+
+/** Empty a bucket, every version and delete marker included, then delete it. */
+async function emptyAndDeleteBucket(aws, bucket, log) {
+  for (let round = 0; round < 1000; round++) {
+    const out = await aws(["s3api", "list-object-versions", "--bucket", bucket, "--max-items", "1000"]);
+    const objects = [...(out.Versions || []), ...(out.DeleteMarkers || [])].map((v) => ({ Key: v.Key, VersionId: v.VersionId }));
+    if (!objects.length) break;
+    await aws(["s3api", "delete-objects", "--bucket", bucket, "--delete", JSON.stringify({ Objects: objects, Quiet: true })]);
+    log(`  removed ${objects.length} object version(s) from ${bucket}`);
+  }
+  await aws(["s3api", "delete-bucket", "--bucket", bucket], { json: false });
+  log(`  deleted bucket ${bucket}`);
+}
+
+Object.assign(CLEANUP_TYPES, {
+  buckets: {
+    describe: (s) => `S3 bucket ${s.names.join(", ")} with every object and version in it`,
+    async run(aws, step, log) {
+      const problems = [];
+      const account = await accountId(aws);
+      for (const raw of step.names) {
+        const bucket = fill(raw, account);
+        const head = await orNull(aws, ["s3api", "head-bucket", "--bucket", bucket], ["404", "NoSuchBucket", "NotFound"]);
+        if (!head) continue;
+        await attempt(problems, bucket, () => emptyAndDeleteBucket(aws, bucket, log));
+      }
+      return problems;
+    },
+  },
+
+  codeDeploy: {
+    describe: (s) => `CodeDeploy application ${s.applications.join(", ")} and its deployment groups`,
+    async run(aws, step, log) {
+      const problems = [];
+      for (const app of step.applications) {
+        const found = await orNull(aws, ["deploy", "get-application", "--application-name", app], ["ApplicationDoesNotExistException"]);
+        if (!found) continue;
+        await attempt(problems, app, async () => {
+          await aws(["deploy", "delete-application", "--application-name", app], { json: false });
+          log(`  deleted CodeDeploy application ${app}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  roles: {
+    describe: (s) => `IAM role ${s.names.join(", ")} with its inline policies (identity providers are kept: other repositories may use them)`,
+    async run(aws, step, log) {
+      const problems = [];
+      for (const role of step.names) {
+        const found = await orNull(aws, ["iam", "get-role", "--role-name", role], ["NoSuchEntity"]);
+        if (!found) continue;
+        await attempt(problems, role, async () => {
+          const inline = await aws(["iam", "list-role-policies", "--role-name", role]);
+          for (const p of inline.PolicyNames || []) await aws(["iam", "delete-role-policy", "--role-name", role, "--policy-name", p], { json: false });
+          const attached = await aws(["iam", "list-attached-role-policies", "--role-name", role]);
+          for (const p of attached.AttachedPolicies || []) await aws(["iam", "detach-role-policy", "--role-name", role, "--policy-arn", p.PolicyArn], { json: false });
+          await aws(["iam", "delete-role", "--role-name", role], { json: false });
+          log(`  deleted role ${role}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  ecs: {
+    describe: (s) => `ECS service ${s.services.join(", ")} (scaled to 0, then deleted), cluster ${s.cluster}, and log group ${(s.logGroups || []).join(", ")}`,
+    async run(aws, step, log) {
+      const problems = [];
+      const out = await aws(["ecs", "describe-services", "--cluster", step.cluster, "--services", ...step.services]).catch((e) => {
+        if (e.code === "ClusterNotFoundException") return { services: [] };
+        throw e;
+      });
+      const live = (out.services || []).filter((s) => s.status !== "INACTIVE").map((s) => s.serviceName);
+      for (const svc of live) {
+        await attempt(problems, svc, async () => {
+          await aws(["ecs", "update-service", "--cluster", step.cluster, "--service", svc, "--desired-count", "0"]);
+          await aws(["ecs", "delete-service", "--cluster", step.cluster, "--service", svc, "--force"]);
+          log(`  deleting service ${svc}; waiting for its tasks to stop`);
+          await aws(["ecs", "wait", "services-inactive", "--cluster", step.cluster, "--services", svc], { json: false, timeoutMs: 900000 });
+          log(`  deleted service ${svc}`);
+        });
+      }
+      const clusters = await aws(["ecs", "describe-clusters", "--clusters", step.cluster]);
+      if ((clusters.clusters || []).some((c) => c.status === "ACTIVE")) {
+        await attempt(problems, step.cluster, async () => {
+          await aws(["ecs", "delete-cluster", "--cluster", step.cluster]);
+          log(`  deleted cluster ${step.cluster}`);
+        });
+      }
+      for (const group of step.logGroups || []) {
+        const lg = await aws(["logs", "describe-log-groups", "--log-group-name-prefix", group]);
+        if (!(lg.logGroups || []).some((g) => g.logGroupName === group)) continue;
+        await attempt(problems, group, async () => {
+          await aws(["logs", "delete-log-group", "--log-group-name", group], { json: false });
+          log(`  deleted log group ${group}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  targetGroups: {
+    describe: (s) => `target group ${s.names.join(", ")}; listener rules that use it are removed, and a listener that forwards to it goes back to ${s.fallback || "nothing (it is deleted)"}`,
+    async run(aws, step, log) {
+      const problems = [];
+      for (const name of step.names) {
+        const out = await orNull(aws, ["elbv2", "describe-target-groups", "--names", name], ["TargetGroupNotFound"]);
+        const tg = out?.TargetGroups?.[0];
+        if (!tg) continue;
+        await attempt(problems, name, async () => {
+          const fb = step.fallback ? await orNull(aws, ["elbv2", "describe-target-groups", "--names", step.fallback], ["TargetGroupNotFound"]) : null;
+          const fallback = fb?.TargetGroups?.[0];
+          for (const lbArn of tg.LoadBalancerArns || []) {
+            const listeners = await aws(["elbv2", "describe-listeners", "--load-balancer-arn", lbArn]);
+            for (const l of listeners.Listeners || []) {
+              const rules = await aws(["elbv2", "describe-rules", "--listener-arn", l.ListenerArn]);
+              for (const r of rules.Rules || []) {
+                if (!JSON.stringify(r.Actions || []).includes(tg.TargetGroupArn)) continue;
+                if (!r.IsDefault) {
+                  await aws(["elbv2", "delete-rule", "--rule-arn", r.RuleArn], { json: false });
+                  log(`  removed a listener rule that sent traffic to ${name}`);
+                } else if (fallback) {
+                  await aws(["elbv2", "modify-listener", "--listener-arn", l.ListenerArn, "--default-actions", JSON.stringify([{ Type: "forward", TargetGroupArn: fallback.TargetGroupArn }])]);
+                  log(`  pointed the port ${l.Port} listener back at ${step.fallback}`);
+                } else {
+                  await aws(["elbv2", "delete-listener", "--listener-arn", l.ListenerArn], { json: false });
+                  log(`  deleted the port ${l.Port} listener, which sent traffic to ${name}`);
+                }
+              }
+            }
+          }
+          await aws(["elbv2", "delete-target-group", "--target-group-arn", tg.TargetGroupArn], { json: false });
+          log(`  deleted target group ${name}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  ecr: {
+    describe: (s) => `ECR repository ${s.names.join(", ")} with all its images`,
+    async run(aws, step, log) {
+      const problems = [];
+      for (const name of step.names) {
+        const found = await orNull(aws, ["ecr", "describe-repositories", "--repository-names", name], ["RepositoryNotFoundException"]);
+        if (!found) continue;
+        await attempt(problems, name, async () => {
+          await aws(["ecr", "delete-repository", "--repository-name", name, "--force"]);
+          log(`  deleted ECR repository ${name}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  cloudFront: {
+    describe: (s) => `the CloudFront distribution with an origin containing "${s.originContains}" (disabled first, then deleted: this takes 10–20 minutes)`,
+    async run(aws, step, log) {
+      const problems = [];
+      const list = await aws(["cloudfront", "list-distributions"]);
+      const dists = (list.DistributionList?.Items || []).filter((d) => (d.Origins?.Items || []).some((o) => o.DomainName.includes(step.originContains)));
+      for (const d of dists) {
+        await attempt(problems, d.Id, async () => {
+          let cfg = await aws(["cloudfront", "get-distribution-config", "--id", d.Id]);
+          if (cfg.DistributionConfig.Enabled) {
+            await aws(["cloudfront", "update-distribution", "--id", d.Id, "--if-match", cfg.ETag, "--distribution-config", JSON.stringify({ ...cfg.DistributionConfig, Enabled: false })]);
+            log(`  disabled distribution ${d.Id}; waiting until CloudFront has rolled that out (10–20 minutes)`);
+          }
+          await aws(["cloudfront", "wait", "distribution-deployed", "--id", d.Id], { json: false, timeoutMs: 2700000 });
+          cfg = await aws(["cloudfront", "get-distribution-config", "--id", d.Id]);
+          await aws(["cloudfront", "delete-distribution", "--id", d.Id, "--if-match", cfg.ETag], { json: false });
+          log(`  deleted distribution ${d.Id}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  waf: {
+    describe: (s) => `WAF web ACL ${s.names.join(", ")} (global, kept in us-east-1)`,
+    async run(aws, step, log) {
+      const problems = [];
+      const list = await aws(["wafv2", "list-web-acls", "--scope", "CLOUDFRONT", "--region", "us-east-1"]);
+      for (const acl of (list.WebACLs || []).filter((a) => step.names.includes(a.Name))) {
+        await attempt(problems, acl.Name, async () => {
+          await aws(["wafv2", "delete-web-acl", "--scope", "CLOUDFRONT", "--region", "us-east-1", "--name", acl.Name, "--id", acl.Id, "--lock-token", acl.LockToken], { json: false });
+          log(`  deleted web ACL ${acl.Name}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  note: {
+    describe: (s) => s.text,
+    async run(_aws, step, log) {
+      log(`  note: ${step.text}`);
+      return [];
+    },
+  },
+});

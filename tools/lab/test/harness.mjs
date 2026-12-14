@@ -35,7 +35,10 @@ export function useLabSandbox() {
   return box;
 }
 
-export const fake = (rules) => fs.writeFileSync(process.env.LAB_FAKE_AWS, JSON.stringify({ rules }));
+export const fake = (rules) => {
+  fs.writeFileSync(process.env.LAB_FAKE_AWS, JSON.stringify({ rules }));
+  fs.rmSync(`${process.env.LAB_FAKE_AWS}.uses.json`, { force: true }); // fresh "times" counts
+};
 export const http = (map) => { process.env.LAB_FAKE_HTTP = JSON.stringify(map); };
 export const results = (n) => Object.fromEntries(loadState().stages[n].results.map((r) => [r.id, r]));
 export const calls = () => fs.readFileSync(process.env.LAB_FAKE_AWS_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));

@@ -24,7 +24,8 @@ function command() {
 
 function classify(stderr) {
   const text = stderr || "";
-  const match = text.match(/\(([A-Za-z.]+)\) when calling/);
+  // Codes are usually words (NoSuchEntity), but S3's HEAD calls answer with the HTTP status (404).
+  const match = text.match(/\(([A-Za-z0-9.]+)\) when calling/);
   if (match) return match[1];
   if (/Unable to locate credentials|could not be found|Token has expired|sso.*expired/i.test(text)) return "NoCredentials";
   if (/not recognized|ENOENT|command not found/i.test(text)) return "NoCli";
