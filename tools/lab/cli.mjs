@@ -617,10 +617,17 @@ async function cmdLeftovers() {
   }
   out(`Course resources still in ${config.region}:`);
   for (const s of stacks) out(`  stack     ${s.StackName} (${s.StackStatus})`);
-  for (const f of named) out(`  stage ${pad(f.stage)}  ${f.what}  [${f.billing}]`);
+  const money = (n) => (n < 0.1 ? `$${(Math.round(n * 1000) / 1000).toFixed(3)}` : `$${(Math.round(n * 100) / 100).toFixed(2)}`);
+  for (const f of named) out(`  stage ${pad(f.stage)}  ${f.what}  [${f.billing}${f.perHour ? `, about ${money(f.perHour)} an hour` : ""}]`);
   for (const arn of arns) out(`  tagged    ${arn.replace(/:\d{12}:/, `:${maskAccount(config.accountId)}:`)}`);
   const hourly = named.filter((f) => f.billing === HOURLY);
-  if (hourly.length) out(`${hourly.length} of these cost money every hour. Remove them with: lab cleanup <stage>, or lab cleanup --all`);
+  if (hourly.length) {
+    const known = hourly.filter((f) => f.perHour).reduce((a, f) => a + f.perHour, 0);
+    const some = hourly.some((f) => !f.perHour) ? " for the ones with an estimate" : "";
+    const estimate = known ? ` About ${money(known)} an hour (${money(known * 24 * 30)} a month)${some}: rough us-east-1 On-Demand prices, before storage and data transfer.` : "";
+    out(`${hourly.length} of these cost money every hour.${estimate}`);
+    out("Remove them with: lab cleanup <stage>, or lab cleanup --all");
+  }
   out("Recently deleted resources can show here for a short while. Things you named differently from the course do not show.");
   return EXIT.FAILED;
 }

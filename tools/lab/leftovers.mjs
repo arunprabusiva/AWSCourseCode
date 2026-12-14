@@ -8,7 +8,18 @@ export const STORAGE = "storage, billed monthly";
 export const SMALL = "small monthly charge";
 export const FREE = "free";
 
-const item = (what, billing) => ({ what, billing });
+const item = (what, billing, perHour) => ({ what, billing, ...(perHour ? { perHour } : {}) });
+
+// Rough us-east-1 On-Demand prices in USD per hour (December 2026), for an order of magnitude only:
+// Regions differ, and data transfer, storage, LCUs and public IPv4 addresses are extra.
+export const PRICES = {
+  ec2: { "t2.micro": 0.0116, "t3.micro": 0.0104, "t3.small": 0.0208, "t4g.micro": 0.0084, "t4g.small": 0.0168 },
+  rds: { "db.t3.micro": 0.017, "db.t4g.micro": 0.016, "db.t3.small": 0.034, "db.t4g.small": 0.032 },
+  alb: 0.0225,
+  fargateTask: 0.0123, // 0.25 vCPU and 0.5 GB, the size the course uses
+  eksCluster: 0.10,
+};
+const ec2Price = (type) => PRICES.ec2[type];
 
 async function account(aws) {
   return (await aws(["sts", "get-caller-identity"])).Account;
@@ -37,7 +48,7 @@ export const FINDERS = {
     const out = await aws(["ec2", "describe-instances", "--filters", `Name=tag:Name,Values=${s.names.join(",")}`, "Name=instance-state-name,Values=pending,running,stopping,stopped"]);
     return (out.Reservations || []).flatMap((r) => r.Instances || []).map((i) => {
       const name = (i.Tags || []).find((t) => t.Key === "Name")?.Value || i.InstanceId;
-      return item(`instance ${name} (${i.InstanceId}, ${i.State.Name})`, i.State.Name === "stopped" ? `${STORAGE} (its disk)` : HOURLY);
+      return i.State.Name === "stopped" ? item(`instance ${name} (${i.InstanceId}, stopped)`, `${STORAGE} (its disk)`) : item(`instance ${name} (${i.InstanceId}, ${i.InstanceType || "?"}, ${i.State.Name})`, HOURLY, ec2Price(i.InstanceType));
     });
   },
   async rds(aws, s) {
@@ -45,7 +56,7 @@ export const FINDERS = {
     for (const name of s.names) {
       const out = await orNull(aws, ["rds", "describe-db-instances", "--db-instance-identifier", name], ["DBInstanceNotFound", "DBInstanceNotFoundFault"]);
       const db = out?.DBInstances?.[0];
-      if (db) found.push(item(`database ${name} (${db.DBInstanceStatus})`, db.DBInstanceStatus === "stopped" ? `${STORAGE} (it restarts by itself after 7 days)` : HOURLY));
+      if (db) found.push(db.DBInstanceStatus === "stopped" ? item(`database ${name} (stopped)`, `${STORAGE} (it restarts by itself after 7 days)`) : item(`database ${name} (${db.DBInstanceStatus})`, HOURLY, (PRICES.rds[db.DBInstanceClass] || 0) * (db.MultiAZ ? 2 : 1) || undefined));
     }
     return found;
   },
@@ -53,7 +64,7 @@ export const FINDERS = {
     const found = [];
     for (const name of s.names) {
       const out = await orNull(aws, ["elbv2", "describe-load-balancers", "--names", name], ["LoadBalancerNotFound"]);
-      if (out?.LoadBalancers?.length) found.push(item(`load balancer ${name}`, HOURLY));
+      if (out?.LoadBalancers?.length) found.push(item(`load balancer ${name}`, HOURLY, PRICES.alb));
     }
     for (const name of s.targetGroups || []) {
       const out = await orNull(aws, ["elbv2", "describe-target-groups", "--names", name], ["TargetGroupNotFound"]);
@@ -69,7 +80,12 @@ export const FINDERS = {
     for (const name of s.groups) {
       const out = await aws(["autoscaling", "describe-auto-scaling-groups", "--auto-scaling-group-names", name]);
       const g = out.AutoScalingGroups?.[0];
-      if (g) found.push(item(`Auto Scaling group ${name} (${(g.Instances || []).length} servers)`, (g.Instances || []).length ? HOURLY : FREE));
+      if (g) {
+        const servers = g.Instances || [];
+        const each = servers.map((i) => ec2Price(i.InstanceType));
+        const cost = each.length && each.every(Boolean) ? each.reduce((a, b) => a + b, 0) : undefined;
+        found.push(item(`Auto Scaling group ${name} (${servers.length} servers)`, servers.length ? HOURLY : FREE, cost));
+      }
     }
     for (const name of s.launchTemplates || []) {
       const out = await orNull(aws, ["ec2", "describe-launch-templates", "--launch-template-names", name], ["InvalidLaunchTemplateName.NotFoundException"]);
@@ -128,7 +144,7 @@ export const FINDERS = {
   async ecs(aws, s) {
     const found = [];
     const svcs = await aws(["ecs", "describe-services", "--cluster", s.cluster, "--services", ...s.services]).catch((e) => (e.code === "ClusterNotFoundException" ? {} : Promise.reject(e)));
-    for (const v of (svcs.services || []).filter((x) => x.status !== "INACTIVE")) found.push(item(`ECS service ${v.serviceName} (${v.runningCount} tasks)`, v.runningCount ? HOURLY : FREE));
+    for (const v of (svcs.services || []).filter((x) => x.status !== "INACTIVE")) found.push(item(`ECS service ${v.serviceName} (${v.runningCount} tasks)`, v.runningCount ? HOURLY : FREE, v.runningCount * PRICES.fargateTask || undefined));
     const cl = await aws(["ecs", "describe-clusters", "--clusters", s.cluster]);
     if ((cl.clusters || []).some((c) => c.status === "ACTIVE")) found.push(item(`ECS cluster ${s.cluster}`, FREE));
     for (const g of s.logGroups || []) {
@@ -154,7 +170,7 @@ export const FINDERS = {
   },
   async eks(aws, s) {
     const c = await orNull(aws, ["eks", "describe-cluster", "--name", s.cluster], ["ResourceNotFoundException"]);
-    return c ? [item(`EKS cluster ${s.cluster} (${c.cluster?.status})`, HOURLY)] : [];
+    return c ? [item(`EKS cluster ${s.cluster} (${c.cluster?.status}; its nodes and NAT gateway are extra)`, HOURLY, PRICES.eksCluster)] : [];
   },
   async note() {
     return [];
@@ -168,7 +184,8 @@ export async function findLeftovers(aws, stages) {
     for (const step of stage.cleanup?.steps || []) {
       const find = FINDERS[step.type];
       if (!find) continue;
-      for (const f of await find(aws, step)) out.push({ stage: n, ...f });
+      // Several stages name the same resource (tt-web-1 in 7 and 16): list it once, under the newest.
+      for (const f of await find(aws, step)) if (!out.some((o) => o.what === f.what)) out.push({ stage: n, ...f });
     }
   }
   return out;
