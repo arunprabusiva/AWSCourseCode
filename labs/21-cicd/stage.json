@@ -1,0 +1,18 @@
+{
+  "stage": 21,
+  "slug": "cicd",
+  "title": "Deployments without hands",
+  "summary": "CodeDeploy group tt-web-dg (application tt-web) targets tt-web-asg one server at a time and rolls back on failure, with at least one successful deployment; IAM trusts GitHub's OIDC provider, and tt-github-deploy can be assumed only by your repository's main branch.",
+  "lessonKey": "s21-codedeploy-lab",
+  "requires": [
+    18
+  ],
+  "costClass": "billable",
+  "creates": [
+    "tt-web",
+    "tt-web-dg",
+    "tt-github-deploy"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

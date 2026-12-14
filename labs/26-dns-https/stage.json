@@ -1,0 +1,16 @@
+{
+  "stage": 26,
+  "slug": "dns-https",
+  "title": "HTTPS and a CDN",
+  "summary": "A CloudFront distribution serves the private tt-frontend bucket through origin access control and sends /api/* to tt-alb uncached; viewers are redirected to HTTPS; tt-alb-sg allows only CloudFront's prefix list; the site and /api/health answer over HTTPS.",
+  "lessonKey": "s26-lab",
+  "requires": [
+    23
+  ],
+  "costClass": "billable",
+  "creates": [
+    "tt-frontend"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

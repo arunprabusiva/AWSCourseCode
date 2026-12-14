@@ -1,0 +1,16 @@
+{
+  "stage": 27,
+  "slug": "defence",
+  "title": "Defence in depth",
+  "summary": "tt-github-deploy and tt-ecs-execution-role grant no wildcard actions and no iam:PassRole on every role; GuardDuty is on (a warning if you turned it off after the trial); tt-guardduty-high sends high findings to tt-alerts; the external access analyzer has no active findings.",
+  "lessonKey": "s27-lab",
+  "requires": [
+    26
+  ],
+  "costClass": "small",
+  "creates": [
+    "tt-guardduty-high"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}
