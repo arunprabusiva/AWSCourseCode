@@ -138,3 +138,20 @@ export function tagProblems(resource, stage) {
   if (s === undefined || Number(s) !== Number(stage)) problems.push(`Stage is "${s ?? "missing"}", expected ${String(stage).padStart(2, "0")}`);
   return problems;
 }
+
+/** Run a describe call; return null instead of throwing when AWS says the thing does not exist. */
+export async function orNull(aws, args, notFoundCodes) {
+  try {
+    return await aws(args);
+  } catch (error) {
+    if (notFoundCodes.includes(error.code)) return null;
+    throw error;
+  }
+}
+
+/** Security group IDs → names, for readable messages. */
+export async function groupNames(aws, ids) {
+  if (!ids.length) return {};
+  const out = await aws(["ec2", "describe-security-groups", "--group-ids", ...ids]);
+  return Object.fromEntries((out.SecurityGroups || []).map((g) => [g.GroupId, g.GroupName]));
+}

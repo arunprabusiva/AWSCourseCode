@@ -1,0 +1,17 @@
+{
+  "stage": 17,
+  "slug": "auto-scaling",
+  "title": "Servers that replace themselves",
+  "summary": "tt-web-asg launches from tt-web-lt, with minimum 2 and maximum 6 across two zones, uses ELB health checks, registers its servers in tt-web-tg (at least two healthy), and tt-web-1 and tt-web-2 are terminated.",
+  "lessonKey": "s17-lab",
+  "requires": [
+    16
+  ],
+  "costClass": "billable",
+  "creates": [
+    "tt-web-lt",
+    "tt-web-asg"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

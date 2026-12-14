@@ -1,0 +1,22 @@
+{
+  "stage": 18,
+  "slug": "monitoring",
+  "title": "Know before the customer does",
+  "summary": "SNS topic tt-alerts with a confirmed email subscription; alarms tt-unhealthy-hosts (ALARM and OK), tt-alb-5xx and tt-db-storage notify it; dashboard thendral-prod; tt-trail is multi-Region and logging; EventBridge rule tt-sg-changes sends security group changes to tt-alerts; the throwaway tt-test-sg is deleted.",
+  "lessonKey": "s18-lab",
+  "requires": [
+    17
+  ],
+  "costClass": "small",
+  "creates": [
+    "tt-alerts",
+    "tt-unhealthy-hosts",
+    "tt-alb-5xx",
+    "tt-db-storage",
+    "thendral-prod",
+    "tt-trail",
+    "tt-sg-changes"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

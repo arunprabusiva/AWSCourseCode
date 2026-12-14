@@ -1,0 +1,20 @@
+{
+  "stage": 16,
+  "slug": "load-balancer",
+  "title": "Two servers behind a load balancer",
+  "summary": "tt-alb (internet-facing, two zones) forwards HTTP 80 to tt-web-tg, which checks /api/health and has two healthy targets in two zones. tt-web-sg takes HTTP only from tt-alb-sg; tt-alb-sg allows HTTP 80 from anywhere; the app answers through the ALB's DNS name.",
+  "lessonKey": "s16-lab",
+  "requires": [
+    14
+  ],
+  "costClass": "billable",
+  "creates": [
+    "tt-alb",
+    "tt-web-tg",
+    "tt-alb-sg",
+    "tt-web-2",
+    "tt-web-v1"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

@@ -1,0 +1,16 @@
+{
+  "stage": 14,
+  "slug": "rds",
+  "title": "A managed database",
+  "summary": "tt-db: PostgreSQL on a Free Tier class (db.t4g.micro or db.t3.micro), not publicly accessible, storage encrypted, automated backups kept 7 days, password managed by RDS in Secrets Manager, only tt-db-sg attached, and tt-db-sg allowing 5432 only from security groups.",
+  "lessonKey": "s14-lab",
+  "requires": [
+    10
+  ],
+  "costClass": "billable",
+  "creates": [
+    "tt-db"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}
