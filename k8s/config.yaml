@@ -1,0 +1,17 @@
+# k8s/config.yaml - stage 24: settings (ConfigMap) and the database URL (Secret)
+# The password is for the local kind cluster only.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tt-api-config
+data:
+  APP_ENV: "kind"
+  LOG_LEVEL: "info"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tt-db
+type: Opaque
+stringData:
+  DATABASE_URL: "postgres://tasks:tasks-local-only@tt-postgres:5432/tasks"

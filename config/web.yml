@@ -1,0 +1,34 @@
+# Stage 12: the Thendral Tasks web tier as Ansible code.
+# On the server itself:  sudo ansible-playbook -i inventory.ini web.yml --check --diff
+#                        sudo ansible-playbook -i inventory.ini web.yml
+- name: Thendral Tasks web tier
+  hosts: web
+  become: true
+  vars:
+    upload_limit: 10m
+    api_address: 127.0.0.1:3000
+  tasks:
+    - name: Nginx is installed
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+
+    - name: The Thendral Tasks site is configured
+      ansible.builtin.template:
+        src: templates/thendral.conf.j2
+        dest: /etc/nginx/conf.d/thendral.conf
+        owner: root
+        mode: "0644"
+      notify: Reload Nginx
+
+    - name: Nginx is running and starts at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

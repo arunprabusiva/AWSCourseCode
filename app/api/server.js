@@ -7,7 +7,8 @@
 // Configuration comes only from environment variables (never from code):
 //   PORT          port to listen on                         (default 3000)
 //   APP_ENV       environment name: local, dev, test, prod  (default "local")
-//   APP_VERSION   release label shown in the UI             (default "1.0.0")
+//   APP_VERSION   release label shown in the UI    (default: the RELEASE file
+//                 that release bundles carry, else "1.0.0")
 //   LOG_LEVEL     "info" or "debug"                         (default "info")
 //   DATABASE_URL  postgres://user:password@host:5432/tasks  (unset = in memory)
 //   CORS_ORIGIN   frontend address allowed to call the API  (unset = same origin only)
@@ -24,10 +25,19 @@ const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
 
+// Release bundles (see RELEASES.md) carry a RELEASE file next to server.js.
+function bundledRelease() {
+  try {
+    return fs.readFileSync(path.join(__dirname, "RELEASE"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
 const config = {
   port: Number(process.env.PORT || 3000),
   env: process.env.APP_ENV || "local",
-  version: process.env.APP_VERSION || "1.0.0",
+  version: process.env.APP_VERSION || bundledRelease() || "1.0.0",
   logLevel: process.env.LOG_LEVEL || "info",
   databaseUrl: process.env.DATABASE_URL || "",
   corsOrigin: process.env.CORS_ORIGIN || "",

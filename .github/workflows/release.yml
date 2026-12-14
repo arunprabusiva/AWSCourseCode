@@ -1,0 +1,36 @@
+name: release
+
+# Runs when a version tag (v10.0, v14.2, ...) is pushed. It never touches AWS:
+# it tests, builds the release bundle and attaches it to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tests
+        run: |
+          (cd app/api && npm ci)
+          npm test
+          (cd app/frontend && npm ci && npm test)
+      - name: Build the bundle
+        run: .github/scripts/build-bundle.sh "${GITHUB_REF_NAME}" "thendral-tasks-${GITHUB_REF_NAME}.zip"
+      - name: Checksums
+        run: sha256sum thendral-tasks-*.zip > SHA256SUMS
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MAJOR="${GITHUB_REF_NAME%%.*}"
+          gh release create "${GITHUB_REF_NAME}" thendral-tasks-*.zip SHA256SUMS \
+            --title "Thendral Tasks ${GITHUB_REF_NAME}" \
+            --notes "Code for stage ${MAJOR#v} onwards of AWS from Zero to Production. See RELEASES.md for what this major adds. Branch release/${MAJOR} always holds the latest ${MAJOR}.x."

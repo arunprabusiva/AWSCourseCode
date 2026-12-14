@@ -1,0 +1,10 @@
+# .dockerignore: what never goes into the build context
+# (Git history, local builds and dependencies, secrets)
+.git
+**/node_modules
+**/dist
+bundle
+release.zip
+.env
+*.pem
+

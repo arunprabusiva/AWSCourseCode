@@ -1,0 +1,19 @@
+# Stage 21: tells the CodeDeploy agent where the bundle's files go and what to run.
+version: 0.0
+os: linux
+files:
+  - source: api
+    destination: /opt/thendral/api
+  - source: frontend/dist
+    destination: /opt/thendral/frontend/dist
+file_exists_behavior: OVERWRITE
+hooks:
+  ApplicationStop:
+    - location: scripts/stop.sh
+      timeout: 60
+  ApplicationStart:
+    - location: scripts/start.sh
+      timeout: 60
+  ValidateService:
+    - location: scripts/validate.sh
+      timeout: 120

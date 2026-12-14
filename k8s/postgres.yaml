@@ -1,0 +1,50 @@
+# k8s/postgres.yaml - local cluster only; production uses RDS
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tt-postgres-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tt-postgres
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: tt-postgres }
+  template:
+    metadata:
+      labels: { app: tt-postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_USER, value: tasks }
+            - { name: POSTGRES_PASSWORD, value: tasks-local-only }
+            - { name: POSTGRES_DB, value: tasks }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "tasks"] }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: tt-postgres-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tt-postgres
+spec:
+  selector: { app: tt-postgres }
+  ports:
+    - port: 5432

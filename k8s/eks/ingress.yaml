@@ -1,0 +1,17 @@
+# k8s/eks/ingress.yaml - stage 25: an internet-facing ALB that sends traffic to the tt-api pods
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tt-api
+  annotations:
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /api/health
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: tt-api, port: { number: 80 } }

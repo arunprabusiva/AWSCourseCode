@@ -45,4 +45,63 @@ jobs:
       - name: Lint CloudFormation templates
         run: |
           pip install cfn-lint
-          cfn-lint checkpoints/*.yaml labs/*/breakfix/*.yaml
+          cfn-lint checkpoints/*.yaml labs/*/breakfix/*.yaml infra/cloudformation/*.yaml
+      - name: Ansible syntax check
+        run: |
+          pip install ansible-core
+          ansible-playbook --syntax-check -i config/inventory.ini config/web.yml
+      - name: Shell scripts
+        run: shellcheck $(git ls-files '*.sh')
+      - name: Python scripts compile
+        run: python -m py_compile app/deploy/fetch-config.py
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image (stage 22)
+        run: docker build -t tt-api:local .
+      - name: Compose smoke test (app + PostgreSQL)
+        run: |
+          docker compose up -d --wait
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/api/info | grep -q '"storage":"postgres"'
+          curl -fsS -X POST http://localhost:8080/api/tasks -d '{"title":"from CI"}' | grep -q 'from CI'
+          curl -fsS http://localhost:8080/ | grep -qi '<div id="root">'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Clean up
+        if: always()
+        run: docker compose down -v
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t tt-api:local .
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: tt
+      - name: Deploy k8s/ to kind (stage 24)
+        run: |
+          kind load docker-image tt-api:local --name tt
+          kubectl create namespace thendral
+          kubectl config set-context --current --namespace=thendral
+          kubectl apply -f k8s/
+          kubectl rollout status deploy/tt-postgres --timeout=180s
+          kubectl rollout status deploy/tt-api --timeout=240s
+      - name: Smoke test through the Service
+        run: |
+          kubectl port-forward svc/tt-api 8080:80 &
+          sleep 5
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/api/info | grep -q '"storage":"postgres"'
+      - name: Validate the EKS manifests (stage 25)
+        run: |
+          docker run --rm -v "$PWD/k8s/eks:/m" ghcr.io/yannh/kubeconform:latest \
+            -strict -summary -ignore-missing-schemas /m
+      - name: State on failure
+        if: failure()
+        run: kubectl get all,events -n thendral && kubectl logs deploy/tt-api -n thendral --tail=50
