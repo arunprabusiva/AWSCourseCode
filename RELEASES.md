@@ -1,8 +1,8 @@
 # Releases
 
 The course uses this repository in **releases named after stages**. The major
-number is the stage where the course first needs that code; a fix only raises
-the minor number.
+number is the stage where that code arrives (v10 is the first release, so it also
+serves stages 4–9); a fix only raises the minor number.
 
 | Release | Use it for stages | What it adds |
 | --- | --- | --- |
@@ -16,8 +16,9 @@ the minor number.
 | **v23** | 23 | `deploy/ecs/` (example task definition), `.github/workflows/deploy-ecs.yml` (build, push to ECR, roll out to ECS) |
 | **v24** | 24 | `k8s/`: ConfigMap, Secret, the API Deployment and Service, PostgreSQL for kind; CI deploys it to a kind cluster |
 | **v25** | 25 | `k8s/eks/`: StorageClass, the `alb` IngressClass and the Ingress for EKS Auto Mode |
+| **v26** | 26–28 | `deploy/cloudfront/publish-frontend.sh`, and `docs/LAUNCH-REVIEW.md` for the capstone |
 
-More releases are added as the course goes on; each row says what arrived.
+Stages without a row change no code: use the release above them (stage 15 uses v14).
 
 ## Get a release
 
