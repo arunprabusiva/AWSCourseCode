@@ -8,6 +8,7 @@ the minor number.
 | --- | --- | --- |
 | **v10** | 4–11 | The app (API, frontend, weekly-export job), `app/deploy` (systemd, Nginx), `Jenkinsfile` (side lesson), release automation |
 | **v12** | 12 | `config/`: the Ansible playbook, its Nginx template and an inventory |
+| **v13** | 13 | `app/deploy/fetch-config.sh` and `parameter-store.conf`: `DATABASE_URL` from Parameter Store at every start |
 
 More releases are added as the course goes on; each row says what arrived.
 

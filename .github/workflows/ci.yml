@@ -50,3 +50,5 @@ jobs:
         run: |
           pip install ansible-core
           ansible-playbook --syntax-check -i config/inventory.ini config/web.yml
+      - name: Shell scripts
+        run: shellcheck $(git ls-files '*.sh')
