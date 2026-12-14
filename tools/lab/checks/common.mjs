@@ -111,3 +111,30 @@ export async function httpGet(url, { tries = 3, timeoutMs = 5000 } = {}) {
   }
   return { ok: false, error: last?.cause?.code || last?.name || "no answer" };
 }
+
+/** The newest non-terminated EC2 instance with this Name tag, or null. */
+export async function findInstance(aws, name) {
+  const out = await aws([
+    "ec2", "describe-instances",
+    "--filters", tagFilter("Name", name),
+    "Name=instance-state-name,Values=pending,running,stopping,stopped",
+  ]);
+  const all = (out.Reservations || []).flatMap((r) => r.Instances || []);
+  if (all.length > 1) throw new Error(`More than one instance is named ${name}. Terminate the extra ones or rename them.`);
+  return all[0] || null;
+}
+
+/** Inbound rules of a security group that let anything (or the world) reach one of `ports`. */
+export function rulesForPorts(group, ports) {
+  return flattenRules(group?.IpPermissions || []).filter((r) =>
+    r.protocol === "all" || ((r.protocol === "tcp" || r.protocol === "6") && ports.some((p) => r.from <= p && p <= r.to)));
+}
+
+/** Project and Stage tags as the course writes them (Stage may be "07" or "7"). */
+export function tagProblems(resource, stage) {
+  const problems = [];
+  if (tag(resource, "Project") !== "ThendralTasks") problems.push(`Project is "${tag(resource, "Project") ?? "missing"}", expected ThendralTasks`);
+  const s = tag(resource, "Stage");
+  if (s === undefined || Number(s) !== Number(stage)) problems.push(`Stage is "${s ?? "missing"}", expected ${String(stage).padStart(2, "0")}`);
+  return problems;
+}

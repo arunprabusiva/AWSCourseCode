@@ -1,0 +1,13 @@
+{
+  "stage": 7,
+  "slug": "ec2",
+  "title": "The first server",
+  "summary": "Launch tt-web-1 in tt-public-a: a Free Tier type (t3.micro, or t2.micro in a few Regions), IMDSv2 required, only tt-web-sg attached, tagged Project=ThendralTasks and Stage=07, serving the placeholder page on port 80. tt-web-sg still has no rule for port 22.",
+  "lessonKey": "s07-lab",
+  "requires": [6],
+  "checkpoint": "after-stage-06",
+  "costClass": "small",
+  "creates": ["tt-web-1"],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

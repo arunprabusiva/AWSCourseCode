@@ -291,6 +291,7 @@ test("cleanup --all deletes incidents, then hand-made groups, then the checkpoin
     { match: ["cloudformation", "list-stacks"], response: { StackSummaries: [{ StackName: "tt-checkpoint", StackStatus: "CREATE_COMPLETE" }, { StackName: "tt-s06-breakfix", StackStatus: "CREATE_COMPLETE" }] } },
     { match: ["cloudformation", "delete-stack"], text: "" },
     { match: ["cloudformation", "wait"], text: "" },
+    { match: ["ec2", "describe-instances"], response: { Reservations: [] } },
     { match: ["ec2", "describe-vpcs"], response: { Vpcs: [{ VpcId: "vpc-1" }] } },
     { match: ["ec2", "describe-security-groups"], contains: "tt-db-sg", response: { SecurityGroups: [{ GroupId: "sg-db" }] } },
     { match: ["ec2", "describe-security-groups"], contains: "tt-web-sg", response: { SecurityGroups: [{ GroupId: "sg-web" }] } },
