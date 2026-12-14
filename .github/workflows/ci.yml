@@ -98,6 +98,10 @@ jobs:
           sleep 5
           curl -fsS http://localhost:8080/api/health
           curl -fsS http://localhost:8080/api/info | grep -q '"storage":"postgres"'
+      - name: Validate the EKS manifests (stage 25)
+        run: |
+          docker run --rm -v "$PWD/k8s/eks:/m" ghcr.io/yannh/kubeconform:latest \
+            -strict -summary -ignore-missing-schemas /m
       - name: State on failure
         if: failure()
         run: kubectl get all,events -n thendral && kubectl logs deploy/tt-api -n thendral --tail=50

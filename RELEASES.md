@@ -15,6 +15,7 @@ the minor number.
 | **v22** | 22 | `Dockerfile`, `.dockerignore`, `compose.yaml`; CI builds the image and runs the app with PostgreSQL |
 | **v23** | 23 | `deploy/ecs/` (example task definition), `.github/workflows/deploy-ecs.yml` (build, push to ECR, roll out to ECS) |
 | **v24** | 24 | `k8s/`: ConfigMap, Secret, the API Deployment and Service, PostgreSQL for kind; CI deploys it to a kind cluster |
+| **v25** | 25 | `k8s/eks/`: StorageClass, the `alb` IngressClass and the Ingress for EKS Auto Mode |
 
 More releases are added as the course goes on; each row says what arrived.
 
