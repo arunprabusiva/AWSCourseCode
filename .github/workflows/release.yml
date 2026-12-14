@@ -1,13 +1,16 @@
 name: release
 
 # Runs when a version tag (v10.0, v14.2, ...) is pushed. It never touches AWS:
-# it tests, builds the release bundle and attaches it to a GitHub release.
+# it tests, builds the release bundle and attaches it to a GitHub release. From v22 (the stage
+# that adds the Dockerfile) it also publishes the image to GitHub Container Registry, so a learner
+# without Docker can still run stage 23 by copying it into their own ECR repository.
 on:
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release:
@@ -34,3 +37,17 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" thendral-tasks-*.zip SHA256SUMS \
             --title "Thendral Tasks ${GITHUB_REF_NAME}" \
             --notes "Code for stage ${MAJOR#v} onwards of AWS from Zero to Production. See RELEASES.md for what this major adds. Branch release/${MAJOR} always holds the latest ${MAJOR}.x."
+      - name: Container image (v22 and later)
+        if: hashFiles('Dockerfile') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/thendral-tasks-api"
+          echo "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build \
+            --label org.opencontainers.image.source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.version="${GITHUB_REF_NAME}" \
+            -t "${IMAGE}:${GITHUB_REF_NAME}" -t "${IMAGE}:${GITHUB_REF_NAME%%.*}" .
+          docker push "${IMAGE}:${GITHUB_REF_NAME}"
+          docker push "${IMAGE}:${GITHUB_REF_NAME%%.*}"
+          echo "Image: ${IMAGE}:${GITHUB_REF_NAME}" >> "${GITHUB_STEP_SUMMARY}"
