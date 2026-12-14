@@ -7,6 +7,7 @@ the minor number.
 | Release | Use it for stages | What it adds |
 | --- | --- | --- |
 | **v10** | 4–11 | The app (API, frontend, weekly-export job), `app/deploy` (systemd, Nginx), `Jenkinsfile` (side lesson), release automation |
+| **v12** | 12 | `config/`: the Ansible playbook, its Nginx template and an inventory |
 
 More releases are added as the course goes on; each row says what arrived.
 

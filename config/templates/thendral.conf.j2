@@ -1,0 +1,12 @@
+server {
+    listen 80 default_server;
+    root /opt/thendral/frontend/dist;
+    client_max_body_size {{ upload_limit }};
+
+    location /api/ {
+        proxy_pass http://{{ api_address }};
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

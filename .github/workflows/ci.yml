@@ -46,3 +46,7 @@ jobs:
         run: |
           pip install cfn-lint
           cfn-lint checkpoints/*.yaml labs/*/breakfix/*.yaml
+      - name: Ansible syntax check
+        run: |
+          pip install ansible-core
+          ansible-playbook --syntax-check -i config/inventory.ini config/web.yml
