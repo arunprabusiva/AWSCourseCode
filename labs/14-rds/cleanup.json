@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {
+      "type": "rds",
+      "names": [
+        "tt-db-restore"
+      ],
+      "finalSnapshot": false
+    },
+    {
+      "type": "rds",
+      "names": [
+        "tt-db"
+      ]
+    }
+  ]
+}

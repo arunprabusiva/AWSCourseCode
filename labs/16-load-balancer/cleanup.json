@@ -1,0 +1,33 @@
+{
+  "steps": [
+    {
+      "type": "loadBalancers",
+      "names": [
+        "tt-alb"
+      ],
+      "targetGroups": [
+        "tt-web-tg"
+      ]
+    },
+    {
+      "type": "instances",
+      "names": [
+        "tt-web-2"
+      ]
+    },
+    {
+      "type": "images",
+      "names": [
+        "tt-web-v1"
+      ]
+    },
+    {
+      "type": "securityGroups",
+      "vpc": "tt-vpc",
+      "names": [
+        "tt-alb-sg"
+      ],
+      "revokeReferences": true
+    }
+  ]
+}

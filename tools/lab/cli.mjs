@@ -4,6 +4,7 @@
 //
 // Exit codes: 0 pass, 1 checks failed, 2 usage error, 3 AWS/auth error,
 // 4 a safety guard refused.
+import { CLEANUP_TYPES, revokeReferences } from "./cleanup-types.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -504,6 +505,10 @@ async function cleanupHandMade(aws, stage, n) {
       problems.push(...(await cleanupInstances(aws, step.names)));
       continue;
     }
+    if (CLEANUP_TYPES[step.type]) {
+      problems.push(...(await CLEANUP_TYPES[step.type].run(aws, step, out)));
+      continue;
+    }
     if (step.type !== "securityGroups") continue;
     const vpcs = await aws(["ec2", "describe-vpcs", "--filters", `Name=tag:Name,Values=${step.vpc}`]);
     for (const vpc of vpcs.Vpcs || []) {
@@ -511,6 +516,7 @@ async function cleanupHandMade(aws, stage, n) {
         const found = await aws(["ec2", "describe-security-groups", "--filters", `Name=vpc-id,Values=${vpc.VpcId}`, `Name=group-name,Values=${name}`]);
         for (const sg of found.SecurityGroups || []) {
           try {
+            if (step.revokeReferences) await revokeReferences(aws, vpc.VpcId, sg.GroupId, out);
             await aws(["ec2", "delete-security-group", "--group-id", sg.GroupId], { json: false });
             out(`  deleted security group ${name} (${sg.GroupId})`);
           } catch (e) {
@@ -528,6 +534,7 @@ function describeCleanup(stage) {
   for (const step of stage.cleanup?.steps || []) {
     if (step.type === "securityGroups") items.push(`security groups ${step.names.join(", ")} in ${step.vpc}`);
     if (step.type === "instances") items.push(`instances ${step.names.join(", ")} (terminated: their disks are deleted)`);
+    if (CLEANUP_TYPES[step.type]) items.push(CLEANUP_TYPES[step.type].describe(step));
     if (step.type === "vpc") items.push(`VPC ${step.name} with its subnets, route tables and internet gateway (if you built it by hand)`);
   }
   return items;

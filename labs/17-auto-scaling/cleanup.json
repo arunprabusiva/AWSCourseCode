@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "type": "autoScaling",
+      "groups": [
+        "tt-web-asg"
+      ],
+      "launchTemplates": [
+        "tt-web-lt"
+      ]
+    }
+  ]
+}
