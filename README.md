@@ -19,6 +19,13 @@ More folders arrive as the course grows: [`app/deploy`](app/deploy) holds the
 one-server deployment files (stage 10) and [`infra/terraform`](infra/terraform)
 the Terraform version of the network (stage 20).
 
+## Releases
+
+Each stage uses a **release** of this repository, named after the stage that
+first needs it (`v10`, `v14`, `v22`...). Fixes raise only the minor number, and
+`release/vNN` always holds the latest. Every release has a ready-to-deploy zip.
+See [RELEASES.md](RELEASES.md).
+
 ## Run the app on your computer (stage 4)
 
 You need [Node.js 20 or later](https://nodejs.org/).

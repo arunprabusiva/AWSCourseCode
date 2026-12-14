@@ -12,3 +12,7 @@ __pycache__/
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
+bundle/
+thendral-tasks-*.zip
+SHA256SUMS
+release.zip

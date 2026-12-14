@@ -1,0 +1,43 @@
+# Releases
+
+The course uses this repository in **releases named after stages**. The major
+number is the stage where the course first needs that code; a fix only raises
+the minor number.
+
+| Release | Use it for stages | What it adds |
+| --- | --- | --- |
+| **v10** | 4–11 | The app (API, frontend, weekly-export job), `app/deploy` (systemd, Nginx), `Jenkinsfile` (side lesson), release automation |
+
+More releases are added as the course goes on; each row says what arrived.
+
+## Get a release
+
+- **Latest fixes of one release:** `git clone -b release/v14 https://github.com/arunprabusiva/AWSCourseCode.git`
+  (the branch `release/vNN` always holds the newest `vNN.x`).
+- **An exact version:** `git checkout v14.1`.
+- **Without Git:** download `thendral-tasks-vNN.M.zip` from
+  [Releases](https://github.com/arunprabusiva/AWSCourseCode/releases).
+
+Your own fork (stage 9) starts from `main`, which always contains every release.
+
+## The release bundle
+
+Each GitHub release has a ready-to-deploy zip, built and tested by
+`.github/workflows/release.yml` (no AWS access):
+
+```plaintext
+thendral-tasks-v14.0.zip
+├── api/              server.js, package.json, node_modules (production only), RELEASE
+├── frontend/dist/    the built React app
+├── appspec.yml       (from v21) CodeDeploy
+└── scripts/          (from v21) CodeDeploy hooks
+```
+
+`/api/info` shows the version from `api/RELEASE` unless `APP_VERSION` is set.
+`SHA256SUMS` lets you check the download: `sha256sum -c SHA256SUMS`.
+
+## For maintainers: making a fix
+
+1. Fix it on the oldest affected `release/vNN` branch, with a test.
+2. Tag the next minor (`git tag v14.1 && git push origin v14.1`); the release workflow publishes it.
+3. Apply the same fix to every later `release/vNN` and to `main`, each with its own minor tag.
