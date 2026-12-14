@@ -63,7 +63,7 @@ const VALUE_FLAGS = new Set(["region", "profile", "cohort", "name"]);
 function stageNumber(value, { allowAll = false } = {}) {
   if (allowAll && value === "all") return "all";
   const n = Number(value);
-  if (!Number.isInteger(n) || n < 1 || n > 18) throw new LabExit(EXIT.USAGE, `Give a stage number from 1 to 18 (you gave "${value ?? ""}").`);
+  if (!Number.isInteger(n) || n < 1 || n > 28) throw new LabExit(EXIT.USAGE, `Give a stage number from 1 to 28 (you gave "${value ?? ""}").`);
   return n;
 }
 
@@ -473,11 +473,35 @@ async function cleanupVpc(aws, name) {
   return problems;
 }
 
+/** Terminate the course's instances by Name tag, and wait so later steps (security groups) can go. */
+async function cleanupInstances(aws, names) {
+  const problems = [];
+  const found = await aws([
+    "ec2", "describe-instances",
+    "--filters", `Name=tag:Name,Values=${names.join(",")}`, "Name=instance-state-name,Values=pending,running,stopping,stopped",
+  ]);
+  const ids = (found.Reservations || []).flatMap((r) => r.Instances || []).map((i) => i.InstanceId);
+  if (!ids.length) return problems;
+  try {
+    await aws(["ec2", "terminate-instances", "--instance-ids", ...ids], { json: false });
+    out(`  terminating ${ids.join(", ")}`);
+    await aws(["ec2", "wait", "instance-terminated", "--instance-ids", ...ids], { json: false, timeoutMs: 600000 });
+    out(`  terminated ${names.join(", ")}`);
+  } catch (e) {
+    problems.push(`instances ${ids.join(", ")}: ${e.message}`);
+  }
+  return problems;
+}
+
 async function cleanupHandMade(aws, stage, n) {
   const problems = [];
   for (const step of stage.cleanup?.steps || []) {
     if (step.type === "vpc") {
       problems.push(...(await cleanupVpc(aws, step.name)));
+      continue;
+    }
+    if (step.type === "instances") {
+      problems.push(...(await cleanupInstances(aws, step.names)));
       continue;
     }
     if (step.type !== "securityGroups") continue;
@@ -503,6 +527,7 @@ function describeCleanup(stage) {
   const items = [];
   for (const step of stage.cleanup?.steps || []) {
     if (step.type === "securityGroups") items.push(`security groups ${step.names.join(", ")} in ${step.vpc}`);
+    if (step.type === "instances") items.push(`instances ${step.names.join(", ")} (terminated: their disks are deleted)`);
     if (step.type === "vpc") items.push(`VPC ${step.name} with its subnets, route tables and internet gateway (if you built it by hand)`);
   }
   return items;

@@ -1,0 +1,12 @@
+{
+  "stage": 10,
+  "slug": "first-deploy",
+  "title": "The first real deployment",
+  "summary": "Deploy your v1.0.0 to tt-web-1 as the systemd service thendral-api behind Nginx, with tasks in PostgreSQL on the same server. /api/health answers through port 80; tt-web-sg allows nothing on 22, 3000 or 5432.",
+  "lessonKey": "s10-lab",
+  "requires": [8],
+  "costClass": "small",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}
