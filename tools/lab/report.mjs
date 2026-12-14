@@ -34,6 +34,29 @@ export function printResults({ heading, results, stage, breakfix }) {
   return lines.join("\n");
 }
 
+/** One table for `lab report all`: every stage with a lab check, its last result, or "not checked". */
+export function summaryTable({ stages, state, config }) {
+  const rows = stages.map(({ n, title }) => {
+    const entry = state.stages[String(n).padStart(2, "0")];
+    if (!entry?.results?.length) return `| ${n} | ${title} | not checked | |`;
+    const s = summarise(entry.results);
+    const mark = s.failed ? "needs work" : "complete";
+    return `| ${n} | ${title} | ${s.passed}/${s.total} passed (${mark}) | ${entry.checkedAt || ""} |`;
+  });
+  const done = rows.filter((r) => r.includes("(complete)")).length;
+  return [
+    `# Thendral Tasks: lab summary`,
+    "",
+    `- Learner: ${config.learner || "not set (lab init --name)"}   Cohort: ${config.cohort}   Region: ${config.region}   Account: ${maskAccount(config.accountId)}`,
+    `- ${done} of ${stages.length} stages with a lab check are complete.`,
+    "",
+    "| Stage | Title | Last result | Checked |",
+    "|---|---|---|---|",
+    ...rows,
+    "",
+  ].join("\n");
+}
+
 export function markdownReport({ stage, title, config, entry, toolVersion, redactIp, breakfix }) {
   const results = (breakfix ? entry.breakfixResults : entry.results) || [];
   const s = summarise(results);

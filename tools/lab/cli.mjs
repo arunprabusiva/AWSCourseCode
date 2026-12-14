@@ -15,7 +15,7 @@ import {
   findStage, listStages, checkpointFile,
 } from "./state.mjs";
 import { pickVariant, resolveParams, needsPlaceholder, myPublicIp } from "./variant.mjs";
-import { printResults, markdownReport, maskAccount, summarise } from "./report.mjs";
+import { printResults, markdownReport, summaryTable, maskAccount, summarise } from "./report.mjs";
 import { httpGet } from "./checks/common.mjs";
 
 const EXIT = { OK: 0, FAILED: 1, USAGE: 2, AWS: 3, GUARD: 4 };
@@ -314,6 +314,10 @@ async function cmdReport({ args, flags }) {
     } else if (target !== "all") {
       throw new LabExit(EXIT.USAGE, `No ${breakfix ? "incident " : ""}results for stage ${n} yet. Run lab verify ${n}${breakfix ? " --breakfix" : ""}.`);
     }
+  }
+  if (target === "all" && !flags.breakfix) {
+    const stages = listStages().map((n) => ({ n, title: findStage(n)?.meta.title })).filter((s) => s.title);
+    parts.unshift(summaryTable({ stages, state, config }));
   }
   out(parts.join("\n"));
   return EXIT.OK;

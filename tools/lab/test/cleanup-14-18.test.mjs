@@ -117,3 +117,19 @@ test("cleanup 18 removes alarms, dashboard, rule targets then rule, trail, topic
   assert.deepEqual(calls().find((c) => c[1] === "delete-alarms").slice(3, 5), ["tt-unhealthy-hosts", "tt-alb-5xx"], "only alarms that exist");
   assert.match(box.printed, /its S3 bucket and logs stay/);
 });
+
+test("cleanup 17 says how many servers are left while the group shuts down", async () => {
+  const group = (n) => ({ AutoScalingGroups: [{ AutoScalingGroupName: "tt-web-asg", Instances: Array.from({ length: n }, (_, i) => ({ InstanceId: `i-${i}` })) }] });
+  fake([
+    { match: ["autoscaling", "describe-auto-scaling-groups"], times: 2, response: group(2) },
+    { match: ["autoscaling", "describe-auto-scaling-groups"], times: 2, response: group(1) },
+    { match: ["autoscaling", "describe-auto-scaling-groups"], response: { AutoScalingGroups: [] } },
+    { match: ["autoscaling", "delete-auto-scaling-group"], text: "" },
+    { match: ["ec2", "describe-launch-templates"], error: "x", code: "InvalidLaunchTemplateName.NotFoundException" },
+    ...noStacks,
+  ]);
+  assert.equal(await main(["cleanup", "17", "--yes"]), 0, box.printed);
+  assert.match(box.printed, /tt-web-asg: 1 server still shutting down/);
+  assert.match(box.printed, /deleted Auto Scaling group tt-web-asg/);
+  assert.equal(box.printed.split("still shutting down").length - 1, 1, "only when the number changes");
+});

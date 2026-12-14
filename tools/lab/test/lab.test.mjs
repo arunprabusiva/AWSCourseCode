@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { main, typoIp, parseArgs, setOutput } from "../cli.mjs";
 import { pickVariant, resolveParams } from "../variant.mjs";
 import { flattenRules, diffRules, opensToWorld } from "../checks/common.mjs";
-import { markdownReport } from "../report.mjs";
+import { markdownReport, summaryTable } from "../report.mjs";
 import { loadState } from "../state.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -426,4 +426,18 @@ test("stage 5: cleanup deletes a hand-built VPC in order and leaves a stack's VP
   const deletes = calls.filter((c) => /^(detach|delete)-/.test(c[1])).map((c) => c[1] + " " + c[c.length - 1]);
   assert.deepEqual(deletes.map((d) => d.split(" ")[0]), ["detach-internet-gateway", "delete-internet-gateway", "delete-subnet", "delete-route-table", "delete-vpc"]);
   assert.ok(!calls.some((c) => c.includes("vpc-stack") && /^(detach|delete)-/.test(c[1])), "the checkpoint stack's VPC is not touched");
+});
+
+test("report all starts with one table: every stage with a check, its result or 'not checked'", () => {
+  const stages = [{ n: 5, title: "Network" }, { n: 6, title: "Security groups" }, { n: 7, title: "EC2" }];
+  const state = { stages: {
+    "05": { checkedAt: "2026-12-11T10:00:00Z", results: [{ id: "a", status: "PASS" }, { id: "b", status: "PASS" }] },
+    "06": { checkedAt: "2026-12-11T11:00:00Z", results: [{ id: "a", status: "PASS" }, { id: "b", status: "FAIL" }] },
+  } };
+  const text = summaryTable({ stages, state, config: { accountId: ACCOUNT, region: "eu-west-1", cohort: "c1", learner: "Ana" } });
+  assert.match(text, /\| 5 \| Network \| 2\/2 passed \(complete\) \| 2026-12-11T10:00:00Z \|/);
+  assert.match(text, /\| 6 \| Security groups \| 1\/2 passed \(needs work\) \|/);
+  assert.match(text, /\| 7 \| EC2 \| not checked \| \|/);
+  assert.match(text, /1 of 3 stages with a lab check are complete/);
+  assert.ok(!text.includes(ACCOUNT));
 });
