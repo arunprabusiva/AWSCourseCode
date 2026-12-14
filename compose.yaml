@@ -1,0 +1,29 @@
+# compose.yaml, stage 22: the app and PostgreSQL on your computer.
+# docker compose up --build    then open http://localhost:8080
+# docker compose down -v       removes the containers and the database volume
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tasks
+      POSTGRES_PASSWORD: tasks-local-only
+      POSTGRES_DB: tasks
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tasks"]
+      interval: 5s
+      retries: 10
+  app:
+    build: .
+    image: tt-api:local
+    ports:
+      - "8080:3000"
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgres://tasks:tasks-local-only@db:5432/tasks
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  db-data:

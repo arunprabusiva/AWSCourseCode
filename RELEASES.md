@@ -12,6 +12,7 @@ the minor number.
 | **v14** | 14–19 | `app/deploy/fetch-config.py` and `rds-secret.conf`: `DATABASE_URL` built from the RDS-managed secret |
 | **v20** | 20 | `infra/cloudformation/network.yaml` (the Terraform network was already in `infra/terraform`) |
 | **v21** | 21 | `deploy/codedeploy/` (AppSpec and hooks), `.github/workflows/deploy.yml` (OIDC, CodeDeploy), `buildspec.yml`; bundles now carry the AppSpec |
+| **v22** | 22 | `Dockerfile`, `.dockerignore`, `compose.yaml`; CI builds the image and runs the app with PostgreSQL |
 
 More releases are added as the course goes on; each row says what arrived.
 

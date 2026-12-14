@@ -54,3 +54,23 @@ jobs:
         run: shellcheck $(git ls-files '*.sh')
       - name: Python scripts compile
         run: python -m py_compile app/deploy/fetch-config.py
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image (stage 22)
+        run: docker build -t tt-api:local .
+      - name: Compose smoke test (app + PostgreSQL)
+        run: |
+          docker compose up -d --wait
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/api/info | grep -q '"storage":"postgres"'
+          curl -fsS -X POST http://localhost:8080/api/tasks -d '{"title":"from CI"}' | grep -q 'from CI'
+          curl -fsS http://localhost:8080/ | grep -qi '<div id="root">'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Clean up
+        if: always()
+        run: docker compose down -v
