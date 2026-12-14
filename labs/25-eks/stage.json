@@ -1,0 +1,14 @@
+{
+  "stage": 25,
+  "slug": "eks",
+  "title": "Kubernetes on EKS",
+  "summary": "Run after the lab's own clean-up: tt-eks, its eksctl stacks, its NAT gateway and its unattached EBS volumes are all gone.",
+  "lessonKey": "s25-lab",
+  "requires": [
+    24
+  ],
+  "costClass": "billable",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}
