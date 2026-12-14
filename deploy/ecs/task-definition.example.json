@@ -1,0 +1,39 @@
+{
+  "family": "tt-api",
+  "requiresCompatibilities": ["FARGATE"],
+  "networkMode": "awsvpc",
+  "cpu": "256",
+  "memory": "512",
+  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "executionRoleArn": "arn:aws:iam::111122223333:role/tt-ecs-execution-role",
+  "containerDefinitions": [{
+    "name": "api",
+    "image": "111122223333.dkr.ecr.ap-south-1.amazonaws.com/tt-api:3f2a1c9",
+    "essential": true,
+    "portMappings": [{ "containerPort": 3000, "protocol": "tcp" }],
+    "environment": [
+      { "name": "APP_ENV", "value": "prod" },
+      { "name": "APP_VERSION", "value": "3f2a1c9" },
+      { "name": "DB_HOST", "value": "tt-db.c9abcdef1234.ap-south-1.rds.amazonaws.com" }
+    ],
+    "secrets": [
+      { "name": "DB_USER", "valueFrom": "arn:aws:secretsmanager:ap-south-1:111122223333:secret:rds!db-1a2b-AbCdEf:username::" },
+      { "name": "DB_PASSWORD", "valueFrom": "arn:aws:secretsmanager:ap-south-1:111122223333:secret:rds!db-1a2b-AbCdEf:password::" }
+    ],
+    "entryPoint": ["sh", "-c"],
+    "command": ["export DATABASE_URL=\"postgres://$DB_USER:$(node -e 'process.stdout.write(encodeURIComponent(process.env.DB_PASSWORD))')@$DB_HOST:5432/tasks?sslmode=no-verify\" && exec node server.js"],
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "/ecs/tt-api",
+        "awslogs-region": "ap-south-1",
+        "awslogs-stream-prefix": "api",
+        "awslogs-create-group": "true"
+      }
+    },
+    "healthCheck": {
+      "command": ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"],
+      "interval": 30, "timeout": 5, "retries": 3, "startPeriod": 15
+    }
+  }]
+}

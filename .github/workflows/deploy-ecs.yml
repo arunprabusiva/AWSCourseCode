@@ -1,0 +1,55 @@
+# Stage 23: build the image, push it to ECR, and roll it out to the ECS service.
+# It runs only in a fork that has set the repository variables AWS_DEPLOY_ROLE_ARN,
+# AWS_REGION and ECS_CLUSTER (see deploy/ecs/README.md). Setting ECS_CLUSTER also makes
+# stage 21's deploy.yml (CodeDeploy) stand down, so each push deploys once, to ECS.
+name: deploy-ecs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency: production
+
+jobs:
+  deploy:
+    if: vars.ECS_CLUSTER != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push tt-api:<commit>
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/tt-api:${GITHUB_SHA::7}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: The current task definition
+        run: |
+          aws ecs describe-task-definition --task-definition tt-api --query taskDefinition > task-definition.json
+      - id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: api
+          image: ${{ env.IMAGE }}
+          environment-variables: APP_VERSION=${{ env.VERSION }}
+      - name: Deploy and wait until stable
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          service: tt-api
+          wait-for-service-stability: true

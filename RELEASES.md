@@ -13,6 +13,7 @@ the minor number.
 | **v20** | 20 | `infra/cloudformation/network.yaml` (the Terraform network was already in `infra/terraform`) |
 | **v21** | 21 | `deploy/codedeploy/` (AppSpec and hooks), `.github/workflows/deploy.yml` (OIDC, CodeDeploy), `buildspec.yml`; bundles now carry the AppSpec |
 | **v22** | 22 | `Dockerfile`, `.dockerignore`, `compose.yaml`; CI builds the image and runs the app with PostgreSQL |
+| **v23** | 23 | `deploy/ecs/` (example task definition), `.github/workflows/deploy-ecs.yml` (build, push to ECR, roll out to ECS) |
 
 More releases are added as the course goes on; each row says what arrived.
 

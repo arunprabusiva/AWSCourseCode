@@ -1,7 +1,8 @@
 # Stage 21: test, bundle and deploy to the tt-web Auto Scaling group with CodeDeploy.
 # It runs only in a fork that has set the repository variables AWS_DEPLOY_ROLE_ARN,
 # AWS_REGION and ARTIFACT_BUCKET (Settings → Secrets and variables → Actions → Variables);
-# everywhere else both jobs are skipped.
+# everywhere else both jobs are skipped. From stage 23, setting ECS_CLUSTER hands deploys
+# to deploy-ecs.yml and this workflow is skipped too.
 name: deploy
 on:
   push:
@@ -16,7 +17,7 @@ concurrency: production
 
 jobs:
   test:
-    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    if: vars.AWS_DEPLOY_ROLE_ARN != '' && vars.ECS_CLUSTER == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
