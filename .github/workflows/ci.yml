@@ -74,3 +74,30 @@ jobs:
       - name: Clean up
         if: always()
         run: docker compose down -v
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t tt-api:local .
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: tt
+      - name: Deploy k8s/ to kind (stage 24)
+        run: |
+          kind load docker-image tt-api:local --name tt
+          kubectl create namespace thendral
+          kubectl config set-context --current --namespace=thendral
+          kubectl apply -f k8s/
+          kubectl rollout status deploy/tt-postgres --timeout=180s
+          kubectl rollout status deploy/tt-api --timeout=240s
+      - name: Smoke test through the Service
+        run: |
+          kubectl port-forward svc/tt-api 8080:80 &
+          sleep 5
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/api/info | grep -q '"storage":"postgres"'
+      - name: State on failure
+        if: failure()
+        run: kubectl get all,events -n thendral && kubectl logs deploy/tt-api -n thendral --tail=50
