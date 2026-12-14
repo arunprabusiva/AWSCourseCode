@@ -1,0 +1,66 @@
+# Stage 21: test, bundle and deploy to the tt-web Auto Scaling group with CodeDeploy.
+# It runs only in a fork that has set the repository variables AWS_DEPLOY_ROLE_ARN,
+# AWS_REGION and ARTIFACT_BUCKET (Settings → Secrets and variables → Actions → Variables);
+# everywhere else both jobs are skipped.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency: production
+
+jobs:
+  test:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: API tests
+        run: npm ci && npm test
+        working-directory: app/api
+      - name: Frontend tests
+        run: npm ci && npm test
+        working-directory: app/frontend
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build
+        run: |
+          (cd app/api && npm ci --omit=dev)
+          (cd app/frontend && npm ci && npm run build)
+      - name: Bundle
+        run: |
+          mkdir -p bundle/frontend
+          cp -r app/api bundle/api
+          cp -r app/frontend/dist bundle/frontend/dist
+          cp -r deploy/codedeploy/. bundle/
+          echo "${GITHUB_SHA::7}" > bundle/api/RELEASE
+          (cd bundle && zip -qr ../release.zip .)
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Upload
+        run: aws s3 cp release.zip "s3://${{ vars.ARTIFACT_BUCKET }}/releases/${GITHUB_SHA}.zip"
+      - name: Deploy and wait
+        run: |
+          ID=$(aws deploy create-deployment --application-name tt-web --deployment-group-name tt-web-dg \
+               --s3-location bucket=${{ vars.ARTIFACT_BUCKET }},key=releases/${GITHUB_SHA}.zip,bundleType=zip \
+               --description "GitHub run ${GITHUB_RUN_ID}" --query deploymentId --output text)
+          echo "Deployment $ID"
+          aws deploy wait deployment-successful --deployment-id "$ID"

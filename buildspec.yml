@@ -1,0 +1,16 @@
+# Stage 21 (CodePipeline page): the same bundle, built by CodeBuild instead of GitHub Actions.
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+  build:
+    commands:
+      - cd app/api && npm ci && npm test && npm ci --omit=dev && cd ../..
+      - cd app/frontend && npm ci && npm run build && cd ../..
+      - mkdir -p bundle/frontend && cp -r app/api bundle/api && cp -r app/frontend/dist bundle/frontend/dist
+      - cp -r deploy/codedeploy/. bundle/
+      - echo "${CODEBUILD_RESOLVED_SOURCE_VERSION}" | cut -c1-7 > bundle/api/RELEASE
+artifacts:
+  base-directory: bundle
+  files: ['**/*']
