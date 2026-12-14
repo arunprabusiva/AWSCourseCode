@@ -30,6 +30,11 @@ Stages without a row change no code: use the release above them (stage 15 uses v
 
 Your own fork (stage 9) starts from `main`, which always contains every release.
 
+- **The container image (v22 and later):** every release tag also publishes
+  `ghcr.io/arunprabusiva/thendral-tasks-api:<tag>` (and `:vNN` for the newest `vNN.x`). In stage 23,
+  a learner who cannot run Docker can copy it into their own ECR repository instead of building it:
+  `docker pull`, `docker tag`, `docker push` from CloudShell, which has Docker.
+
 ## The release bundle
 
 Each GitHub release has a ready-to-deploy zip, built and tested by
