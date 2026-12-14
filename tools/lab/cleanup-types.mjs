@@ -88,7 +88,16 @@ export const CLEANUP_TYPES = {
         await attempt(problems, name, async () => {
           await aws(["autoscaling", "delete-auto-scaling-group", "--auto-scaling-group-name", name, "--force-delete"], { json: false });
           log(`  deleting Auto Scaling group ${name} and terminating its servers`);
-          const gone = await waitUntil(async () => !(await aws(["autoscaling", "describe-auto-scaling-groups", "--auto-scaling-group-names", name])).AutoScalingGroups?.length);
+          // Say how many servers are left whenever the number changes, instead of 15 silent minutes.
+          let last = (out.AutoScalingGroups[0].Instances || []).length;
+          const gone = await waitUntil(async () => {
+            const g = (await aws(["autoscaling", "describe-auto-scaling-groups", "--auto-scaling-group-names", name])).AutoScalingGroups?.[0];
+            if (!g) return true;
+            const left = (g.Instances || []).length;
+            if (left !== last) log(`  ${name}: ${left} server${left === 1 ? "" : "s"} still shutting down`);
+            last = left;
+            return false;
+          });
           if (!gone) throw new Error("still deleting after 15 minutes; run cleanup again later");
           log(`  deleted Auto Scaling group ${name}`);
         });
