@@ -1,0 +1,29 @@
+{
+  "steps": [
+    {
+      "type": "ecs",
+      "cluster": "tt-cluster",
+      "services": [
+        "tt-api"
+      ],
+      "logGroups": [
+        "/ecs/tt-api"
+      ]
+    },
+    {
+      "type": "targetGroups",
+      "names": [
+        "tt-api-tg"
+      ],
+      "fallback": "tt-web-tg"
+    },
+    {
+      "type": "securityGroups",
+      "vpc": "tt-vpc",
+      "names": [
+        "tt-api-task-sg"
+      ],
+      "revokeReferences": true
+    }
+  ]
+}
