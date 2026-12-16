@@ -18,6 +18,7 @@ import {
 import { pickVariant, resolveParams, needsPlaceholder, myPublicIp } from "./variant.mjs";
 import { printResults, markdownReport, summaryTable, maskAccount, summarise } from "./report.mjs";
 import { httpGet } from "./checks/common.mjs";
+import { parseRepo, COURSE_REPO } from "./checks/github.mjs";
 
 const EXIT = { OK: 0, FAILED: 1, USAGE: 2, AWS: 3, GUARD: 4 };
 
@@ -60,7 +61,7 @@ export function parseArgs(argv) {
   }
   return { command: positional[0], args: positional.slice(1), flags };
 }
-const VALUE_FLAGS = new Set(["region", "profile", "cohort", "name"]);
+const VALUE_FLAGS = new Set(["region", "profile", "cohort", "name", "github"]);
 
 function stageNumber(value, { allowAll = false } = {}) {
   if (allowAll && value === "all") return "all";
@@ -109,6 +110,10 @@ function costBanner(costClass) {
 
 async function cmdInit({ flags }) {
   const previous = loadConfig() || {};
+  const github = flags.github ? parseRepo(flags.github) : previous.github || null;
+  if (flags.github && (!github || github.toLowerCase() === COURSE_REPO.toLowerCase())) {
+    throw new LabExit(EXIT.USAGE, "Give your own GitHub name, for example: lab init --github your-name (or your-name/repository). Stages 9, 12 and 24 check your fork.");
+  }
   const profile = flags.profile || previous.profile || process.env.AWS_PROFILE || null;
   let region = flags.region || previous.region || process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION;
   const probe = createAws({ profile });
@@ -133,6 +138,7 @@ async function cmdInit({ flags }) {
     callerArn: who.Arn,
     learner: flags.name || previous.learner || null,
     cohort: flags.cohort || previous.cohort || "self-paced",
+    github,
     initialisedAt: new Date().toISOString(),
   };
   saveConfig(config);
@@ -564,7 +570,8 @@ async function cmdCleanup({ args, flags }) {
     // Incident stacks first, then hand-made resources (newest stage first), then other stacks, checkpoint last.
     for (const s of stacks.filter((s) => /-breakfix$/.test(s.StackName))) await deleteStack(aws, s.StackName);
     for (const n of stageNumbers) problems.push(...(await cleanupHandMade(aws, findStage(n), n)));
-    const rest = stacks.filter((s) => !/-breakfix$/.test(s.StackName) && s.StackName !== "tt-checkpoint");
+    // Listed again: a stage's own clean-up may have deleted its stack already.
+    const rest = (await liveStacks(aws)).filter((s) => !/-breakfix$/.test(s.StackName) && s.StackName !== "tt-checkpoint");
     for (const s of rest) await deleteStack(aws, s.StackName);
     if (stacks.some((s) => s.StackName === "tt-checkpoint")) await deleteStack(aws, "tt-checkpoint");
     delete state.checkpoint;
@@ -638,7 +645,7 @@ async function cmdLeftovers() {
 
 const HELP = `lab: course lab helper (${"version"})
 
-  lab init [--region R] [--profile P] [--cohort C] [--name "Your Name"]
+  lab init [--region R] [--profile P] [--cohort C] [--name "Your Name"] [--github you]
   lab doctor                     check your tools, sign-in and budget
   lab start NN [--refresh-ip]    start stage NN and show your variant card
   lab variant NN                 show your variant card again

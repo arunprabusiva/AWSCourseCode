@@ -11,7 +11,7 @@ step; this repository holds the code, so you always run the real thing.
 | [`app/frontend`](app/frontend) | **Thendral Tasks** web frontend (React) | stage 4 |
 | [`app/api`](app/api) | Thendral Tasks REST API (Node.js), in memory or PostgreSQL | stage 4 |
 | [`app/jobs`](app/jobs) | Background jobs (Python, AWS Lambda) | stage 19 |
-| [`labs`](labs) | One folder per lab: checks, variants, cleanup, incident drills | stage 5 |
+| [`labs`](labs) | One folder per lab: checks, variants, cleanup, incident drills | stage 2 |
 | [`checkpoints`](checkpoints) | CloudFormation templates that build "the result of stage N" | stage 6 |
 | [`tools/lab`](tools/lab) | The `lab` helper (Node.js, no npm packages; uses the AWS CLI) | stage 5 |
 
@@ -51,6 +51,11 @@ cd aws-course
 ./lab verify 5       # read-only checks of what you built
 ./lab cleanup 5      # delete what the stage created
 ```
+
+`./lab verify` covers stages 2, 3 and 5 to 28, and `./lab report all` lists them all in one table.
+Stages 0, 1 and 4 have no check: they create nothing in AWS. Stages 9, 12 and 24 also look at your public
+fork: tell the tool once with `./lab init --github <your GitHub name>`. Stages 15, 20 and 24 end by
+deleting what you built, so verify **before** you clean up.
 
 Every lab says what it costs before it creates anything. Labs marked **Watch**
 are walkthroughs only: nothing is created in your account.

@@ -1,0 +1,23 @@
+{
+  "steps": [
+    {
+      "type": "instances",
+      "names": [
+        "efs-lab"
+      ]
+    },
+    {
+      "type": "efs",
+      "names": [
+        "storage-lab-efs"
+      ]
+    },
+    {
+      "type": "labBuckets",
+      "contains": "storage-lab",
+      "onlyKeys": [
+        "notes.txt"
+      ]
+    }
+  ]
+}

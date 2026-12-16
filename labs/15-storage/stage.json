@@ -1,0 +1,18 @@
+{
+  "stage": 15,
+  "slug": "storage",
+  "title": "Storage: S3, EBS and EFS",
+  "summary": "A private, versioned bucket (<yourname>-storage-lab-<number>) with notes.txt recovered and old versions deleted after 30 days; storage-lab-efs with mount targets in two zones, shared by two efs-lab servers. Verify before you clean up, and keep the bucket until the EFS lab is done.",
+  "lessonKey": "efs-lab",
+  "requires": [
+    8
+  ],
+  "costClass": "small",
+  "creates": [
+    "<yourname>-storage-lab-<number>",
+    "storage-lab-efs",
+    "efs-lab"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

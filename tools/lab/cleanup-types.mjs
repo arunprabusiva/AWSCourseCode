@@ -1,4 +1,4 @@
-// Clean-up steps for the billable stages (14–18): each type has describe(step), shown before the
+// Clean-up steps by type: each type has describe(step), shown before the
 // learner confirms, and run(aws, step, log), which deletes and returns a list of problems.
 // Safe defaults: a database keeps a final snapshot unless the step says otherwise, deletion
 // protection is reported and never switched off, and every delete waits until the thing is gone.
@@ -271,6 +271,17 @@ Object.assign(CLEANUP_TYPES, {
         const found = await orNull(aws, ["iam", "get-role", "--role-name", role], ["NoSuchEntity"]);
         if (!found) continue;
         await attempt(problems, role, async () => {
+          const profiles = (await aws(["iam", "list-instance-profiles-for-role", "--role-name", role])).InstanceProfiles || [];
+          for (const p of profiles) {
+            const out = await aws(["ec2", "describe-instances", "--filters", `Name=iam-instance-profile.arn,Values=${p.Arn}`, "Name=instance-state-name,Values=pending,running,stopping,stopped"]);
+            const users = (out.Reservations || []).flatMap((r) => r.Instances || []).map((i) => i.InstanceId);
+            if (users.length) throw new Error(`still used by ${users.join(", ")}; clean up those servers first`);
+          }
+          for (const p of profiles) {
+            await aws(["iam", "remove-role-from-instance-profile", "--instance-profile-name", p.InstanceProfileName, "--role-name", role], { json: false });
+            // The console makes a profile with the role's own name; one with another name is not ours to delete.
+            if (p.InstanceProfileName === role) await aws(["iam", "delete-instance-profile", "--instance-profile-name", role], { json: false });
+          }
           const inline = await aws(["iam", "list-role-policies", "--role-name", role]);
           for (const p of inline.PolicyNames || []) await aws(["iam", "delete-role-policy", "--role-name", role, "--policy-name", p], { json: false });
           const attached = await aws(["iam", "list-attached-role-policies", "--role-name", role]);
@@ -447,3 +458,147 @@ CLEANUP_TYPES.eks = {
     return [`${step.cluster} is still running; delete it with eksctl as the stage 25 lab shows`];
   },
 };
+
+// ---- stages 3, 15 and 20 ----------------------------------------------------
+
+Object.assign(CLEANUP_TYPES, {
+  users: {
+    describe: (s) => `IAM user ${s.names.join(", ")} with its password, keys and MFA devices`,
+    async run(aws, step, log) {
+      const problems = [];
+      const change = (...args) => aws(["iam", ...args], { json: false });
+      for (const name of step.names) {
+        const who = ["--user-name", name];
+        if (!(await orNull(aws, ["iam", "get-user", ...who], ["NoSuchEntity"]))) continue;
+        await attempt(problems, name, async () => {
+          // IAM refuses to delete a user that still has any of these.
+          await change("delete-login-profile", ...who).catch((e) => {
+            if (e.code !== "NoSuchEntity") throw e; // no console password
+          });
+          for (const k of (await aws(["iam", "list-access-keys", ...who])).AccessKeyMetadata || []) await change("delete-access-key", ...who, "--access-key-id", k.AccessKeyId);
+          for (const m of (await aws(["iam", "list-mfa-devices", ...who])).MFADevices || []) {
+            await change("deactivate-mfa-device", ...who, "--serial-number", m.SerialNumber);
+            if (m.SerialNumber.includes(":mfa/")) await change("delete-virtual-mfa-device", "--serial-number", m.SerialNumber);
+          }
+          for (const g of (await aws(["iam", "list-groups-for-user", ...who])).Groups || []) await change("remove-user-from-group", ...who, "--group-name", g.GroupName);
+          for (const p of (await aws(["iam", "list-attached-user-policies", ...who])).AttachedPolicies || []) await change("detach-user-policy", ...who, "--policy-arn", p.PolicyArn);
+          for (const p of (await aws(["iam", "list-user-policies", ...who])).PolicyNames || []) await change("delete-user-policy", ...who, "--policy-name", p);
+          await change("delete-user", ...who);
+          log(`  deleted user ${name}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  groups: {
+    describe: (s) => `IAM group ${s.names.join(", ")} (kept if it still has members)`,
+    async run(aws, step, log) {
+      const problems = [];
+      const change = (...args) => aws(["iam", ...args], { json: false });
+      for (const name of step.names) {
+        const which = ["--group-name", name];
+        const found = await orNull(aws, ["iam", "get-group", ...which], ["NoSuchEntity"]);
+        if (!found) continue;
+        if (found.Users?.length) {
+          problems.push(`${name} still has members (${found.Users.map((u) => u.UserName).join(", ")}): remove them from the group first if it should go`);
+          continue;
+        }
+        await attempt(problems, name, async () => {
+          for (const p of (await aws(["iam", "list-attached-group-policies", ...which])).AttachedPolicies || []) await change("detach-group-policy", ...which, "--policy-arn", p.PolicyArn);
+          for (const p of (await aws(["iam", "list-group-policies", ...which])).PolicyNames || []) await change("delete-group-policy", ...which, "--policy-name", p);
+          await change("delete-group", ...which);
+          log(`  deleted group ${name}`);
+        });
+      }
+      return problems;
+    },
+  },
+
+  efs: {
+    describe: (s) => `EFS file system ${s.names.join(", ")} with every file in it, its mount targets, and the efs-sg and instance-sg security groups the launch wizard made for it`,
+    async run(aws, step, log) {
+      const problems = [];
+      const all = (await aws(["efs", "describe-file-systems"])).FileSystems || [];
+      for (const fs of all.filter((f) => step.names.includes(f.Name))) {
+        await attempt(problems, fs.Name, async () => {
+          const id = ["--file-system-id", fs.FileSystemId];
+          const mountTargets = async () => (await aws(["efs", "describe-mount-targets", ...id])).MountTargets || [];
+          const targets = await mountTargets();
+          // Read the security groups now: without the mount targets nothing links them to this lab.
+          const groupIds = new Set();
+          for (const t of targets) {
+            const out = await aws(["efs", "describe-mount-target-security-groups", "--mount-target-id", t.MountTargetId]);
+            for (const g of out.SecurityGroups || []) groupIds.add(g);
+          }
+          const groups = groupIds.size ? (await aws(["ec2", "describe-security-groups", "--group-ids", ...groupIds])).SecurityGroups || [] : [];
+          for (const t of targets) await aws(["efs", "delete-mount-target", "--mount-target-id", t.MountTargetId], { json: false });
+          if (!(await waitUntil(async () => !(await mountTargets()).length))) throw new Error("its mount targets are still being deleted; run cleanup again later");
+          await aws(["efs", "delete-file-system", ...id], { json: false });
+          log(`  deleted file system ${fs.Name} (${fs.FileSystemId})`);
+          await deleteWizardGroups(aws, groups, problems, log);
+        });
+      }
+      return problems;
+    },
+  },
+
+  labBuckets: {
+    describe: (s) => `the S3 bucket with "${s.contains}" in its name, every version included (only if it holds nothing but ${s.onlyKeys.join(", ")})`,
+    async run(aws, step, log) {
+      const problems = [];
+      const names = ((await aws(["s3api", "list-buckets"])).Buckets || []).map((b) => b.Name).filter((n) => n.includes(step.contains));
+      for (const bucket of names) {
+        await attempt(problems, bucket, async () => {
+          // The learner chose the name, so make sure this really is the lab's bucket before emptying it.
+          const out = await aws(["s3api", "list-object-versions", "--bucket", bucket, "--max-items", "1000"]);
+          const keys = new Set([...(out.Versions || []), ...(out.DeleteMarkers || [])].map((v) => v.Key));
+          const other = [...keys].filter((k) => !step.onlyKeys.includes(k));
+          if (other.length || out.NextToken) {
+            const shown = other.length ? ` (${other.slice(0, 3).join(", ")}${other.length > 3 ? ", ..." : ""})` : "";
+            throw new Error(`not deleted, because it holds more than the lab's files${shown}. Empty and delete it yourself in S3 if you are sure`);
+          }
+          await emptyAndDeleteBucket(aws, bucket, log);
+        });
+      }
+      return problems;
+    },
+  },
+
+  stacks: {
+    describe: (s) => `CloudFormation stack ${s.names.join(", ")} with everything in it`,
+    async run(aws, step, log) {
+      const problems = [];
+      const live = await aws(["cloudformation", "list-stacks", "--stack-status-filter", "CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE", "ROLLBACK_COMPLETE", "ROLLBACK_FAILED", "CREATE_FAILED", "DELETE_FAILED"]);
+      for (const { StackName: name } of (live.StackSummaries || []).filter((s) => step.names.includes(s.StackName))) {
+        await attempt(problems, name, async () => {
+          await aws(["cloudformation", "delete-stack", "--stack-name", name], { json: false });
+          await aws(["cloudformation", "wait", "stack-delete-complete", "--stack-name", name], { json: false, timeoutMs: 1800000 });
+          log(`  deleted stack ${name}`);
+        });
+      }
+      return problems;
+    },
+  },
+});
+
+/**
+ * The EC2 launch wizard makes a pair: efs-sg-N on the mount targets allows NFS from instance-sg-N on the
+ * servers, and instance-sg-N names efs-sg-N in its outbound rule. Break the first link, then delete the
+ * servers' group, then the file system's. Groups with other names are the learner's own and stay.
+ */
+async function deleteWizardGroups(aws, groups, problems, log) {
+  for (const efsGroup of groups.filter((g) => g.GroupName.startsWith("efs-sg"))) {
+    await attempt(problems, `${efsGroup.GroupName} (${efsGroup.GroupId})`, async () => {
+      const sources = [...new Set((efsGroup.IpPermissions || []).flatMap((p) => (p.UserIdGroupPairs || []).map((u) => u.GroupId)))].filter((id) => id !== efsGroup.GroupId);
+      const clients = sources.length ? (await aws(["ec2", "describe-security-groups", "--group-ids", ...sources])).SecurityGroups || [] : [];
+      for (const g of clients.filter((c) => c.GroupName.startsWith("instance-sg"))) {
+        await revokeReferences(aws, efsGroup.VpcId, g.GroupId, log);
+        await deleteSecurityGroup(aws, g.GroupId, log);
+        log(`  deleted security group ${g.GroupName} (${g.GroupId})`);
+      }
+      await deleteSecurityGroup(aws, efsGroup.GroupId, log);
+      log(`  deleted security group ${efsGroup.GroupName} (${efsGroup.GroupId})`);
+    });
+  }
+}

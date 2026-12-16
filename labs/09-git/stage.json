@@ -1,0 +1,12 @@
+{
+  "stage": 9,
+  "slug": "git",
+  "title": "Git and GitHub",
+  "summary": "Your public fork of the course code: main is protected and clean, a pull request was merged into it, and v1.0.0 is tagged on main and published as a release. Tell the tool your fork once: ./lab init --github <your GitHub name>.",
+  "lessonKey": "s09-lab",
+  "requires": [],
+  "costClass": "free",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

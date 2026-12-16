@@ -1,0 +1,12 @@
+{
+  "stage": 24,
+  "slug": "kubernetes",
+  "title": "Kubernetes basics",
+  "summary": "On the kind cluster tt on your computer: PostgreSQL with a bound volume claim, three ready tt-api pods running tt-api:v2 after an undone broken release, and replicas: 3 merged in your fork. Verify on that computer, before kind delete cluster.",
+  "lessonKey": "s24-lab",
+  "requires": [],
+  "costClass": "free",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}
