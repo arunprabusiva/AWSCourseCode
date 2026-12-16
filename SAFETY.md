@@ -6,8 +6,8 @@ Read this before you create anything.
 
 1. **Never use the root user** for labs. It is for a handful of account tasks.
    `lab init` refuses to run as root.
-2. **A budget with an email alert comes first** (stage 2). `lab checkpoint` and
-   `lab breakfix` create nothing until a budget exists.
+2. **A budget with an email alert comes first** (stage 2). `lab checkpoint`,
+   `lab launch` and `lab breakfix` create nothing until a budget exists.
 3. **Never open SSH (port 22) to the whole internet** (`0.0.0.0/0`). The course
    uses Session Manager, which needs no open port.
 4. **No long-term access keys** on your laptop. Use CloudShell or

@@ -1,0 +1,8 @@
+{
+  "template": "start.yaml",
+  "summary": "tt-web-1 running Thendral Tasks, with its data in tt-db on Amazon RDS: where stage 14 left you.",
+  "minutes": "10 to 15 minutes",
+  "cost": "about $0.04 an hour from now, and about $0.10 an hour once you add the load balancer and tt-web-2 (rough us-east-1 prices)",
+  "servers": ["tt-web-1"],
+  "databases": ["tt-db"]
+}

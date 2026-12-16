@@ -1,5 +1,6 @@
 server {
     listen 80 default_server;
+    listen [::]:80 default_server;   # IPv6 too: "localhost" can mean ::1
     root /opt/thendral/frontend/dist;
     client_max_body_size {{ upload_limit }};
 

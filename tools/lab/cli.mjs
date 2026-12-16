@@ -6,6 +6,7 @@
 // 4 a safety guard refused.
 import { CLEANUP_TYPES, revokeReferences, deleteSecurityGroup } from "./cleanup-types.mjs";
 import { findLeftovers, HOURLY } from "./leftovers.mjs";
+import { launchStackName, loadLaunch, stackStatus, failureReason, alreadyThere, planLaunch } from "./launch.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -17,7 +18,7 @@ import {
 } from "./state.mjs";
 import { pickVariant, resolveParams, needsPlaceholder, myPublicIp } from "./variant.mjs";
 import { printResults, markdownReport, summaryTable, maskAccount, summarise } from "./report.mjs";
-import { httpGet } from "./checks/common.mjs";
+import { httpGet, findVpc } from "./checks/common.mjs";
 import { parseRepo, COURSE_REPO } from "./checks/github.mjs";
 
 const EXIT = { OK: 0, FAILED: 1, USAGE: 2, AWS: 3, GUARD: 4 };
@@ -232,6 +233,7 @@ async function cmdStart({ args, flags }) {
     saveState(state);
   }
   out(variantCard(n, stage, entry, config));
+  if (loadLaunch(stage)) out(`No servers from the earlier stages? lab launch ${n} builds the starting point.`);
   return EXIT.OK;
 }
 
@@ -354,7 +356,7 @@ async function liveStacks(aws) {
   return (result.StackSummaries || []).filter((s) => s.StackName.startsWith("tt-"));
 }
 
-async function deployStack(aws, { name, file, params, tags }) {
+async function deployStack(aws, { name, file, params, tags, capabilities, minutes = "1–5 minutes" }) {
   const args = [
     "cloudformation", "deploy", "--stack-name", name, "--template-file", file,
     "--no-fail-on-empty-changeset",
@@ -362,7 +364,8 @@ async function deployStack(aws, { name, file, params, tags }) {
   ];
   const overrides = Object.entries(params || {}).map(([k, v]) => `${k}=${v}`);
   if (overrides.length) args.push("--parameter-overrides", ...overrides);
-  out(`Creating stack ${name}. This usually takes 1–5 minutes…`);
+  if (capabilities) args.push("--capabilities", ...capabilities);
+  out(`Creating stack ${name}. This usually takes ${minutes}…`);
   await aws(args, { json: false, timeoutMs: 30 * 60 * 1000 });
   const described = await aws(["cloudformation", "describe-stacks", "--stack-name", name]);
   const outputs = Object.fromEntries((described.Stacks?.[0]?.Outputs || []).map((o) => [o.OutputKey, o.OutputValue]));
@@ -399,6 +402,145 @@ async function cmdCheckpoint({ args, flags }) {
   state.checkpoint = { name, outputs, at: new Date().toISOString() };
   saveState(state);
   out(`Done. You can start stage ${Number(args[0]) + 1}: lab start ${Number(args[0]) + 1}`);
+  return EXIT.OK;
+}
+
+// ---------------------------------------------------------------- launch and end
+
+const launchable = () => listStages().filter((n) => loadLaunch(findStage(n)));
+
+function requireLaunch(n) {
+  const stage = requireStage(n);
+  const launch = loadLaunch(stage);
+  if (!launch) throw new LabExit(EXIT.USAGE, `Stage ${n} has no ready-made starting point. These stages do: ${launchable().join(", ") || "none yet"}.`);
+  return { stage, launch };
+}
+
+async function cmdLaunch({ args, flags }) {
+  const n = stageNumber(args[0]);
+  const config = requireConfig();
+  const { stage, launch } = requireLaunch(n);
+  const aws = awsFor(config);
+  const name = launchStackName(n);
+  await guards(aws, config, flags);
+
+  const status = await stackStatus(aws, name);
+  if (/^(CREATE|UPDATE|UPDATE_ROLLBACK)_COMPLETE$/.test(status || "")) {
+    out(`Your stage ${n} lab is already running (stack ${name}). Continue with the lab page, or finish with: lab end ${n}`);
+    return EXIT.OK;
+  }
+  if (/_IN_PROGRESS$/.test(status || "")) {
+    throw new LabExit(EXIT.GUARD, `Stack ${name} is still working (${status}). Wait a few minutes, then run this again.`);
+  }
+  if (status === "DELETE_FAILED" || status === "ROLLBACK_FAILED") {
+    throw new LabExit(EXIT.GUARD, `An earlier clean-up of ${name} did not finish (${status}). Run lab end ${n} first.`);
+  }
+  const existing = await alreadyThere(aws, launch);
+  if (existing.length) {
+    const wanted = [...(launch.servers || []), ...(launch.databases || [])];
+    if (existing.length === wanted.length) {
+      out(`You already have ${existing.map((e) => e.text).join(" and ")} from the earlier stages, so there is nothing to launch. Start them if they are stopped, then go on with the lab page.`);
+      return EXIT.OK;
+    }
+    throw new LabExit(EXIT.GUARD, `You already have ${existing.map((e) => e.text).join(" and ")}, but not the rest. The lab does not change or replace your own resources. Either rebuild the missing part by hand (stages 7 to 14), or delete what is left (lab cleanup 7 for the server, lab cleanup 14 for the database) and run lab launch ${n} again.`);
+  }
+  const plan = await planLaunch(aws);
+  if (plan.problem) throw new LabExit(EXIT.GUARD, plan.problem);
+
+  out(`Lab · stage ${n} · ${stage.meta.title}`);
+  out(`Builds your starting point: ${launch.summary}`);
+  if (!plan.params.VpcId) out("It also creates tt-vpc with its subnets, tt-web-sg and tt-db-sg, because you have none in this Region.");
+  if (plan.reuses.length) out(`It uses ${plan.reuses.join(", and ")}.`);
+  out("The rest of the stage is yours to build.");
+  out(`!! Cost: ${launch.cost}. It stops when you run: lab end ${n}`);
+  if (!(await confirm(`Create stack ${name} in ${config.region}? It takes ${launch.minutes}.`, flags))) return EXIT.GUARD;
+  if (status) await deleteStack(aws, name); // left over from a launch that failed
+
+  let outputs;
+  try {
+    outputs = await deployStack(aws, {
+      name, file: launch.file, params: plan.params, capabilities: ["CAPABILITY_NAMED_IAM"], minutes: launch.minutes,
+      tags: { Project: "ThendralTasks", Stage: `${pad(n)}-lab`, ManagedBy: "lab" },
+    });
+  } catch (error) {
+    if (!(error instanceof AwsError)) throw error;
+    const reason = await failureReason(aws, name);
+    out(`The lab could not start. ${reason || error.message}`);
+    out(`Remove what was created with: lab end ${n}. Then run lab launch ${n} again.`);
+    return EXIT.AWS;
+  }
+  const state = loadState();
+  stageState(state, n).launchedAt = new Date().toISOString();
+  saveState(state);
+  out("");
+  out("Your lab is ready.");
+  if (outputs.AppUrl) out(`  The app: ${outputs.AppUrl}`);
+  out(`Follow the lab page, then check your work: lab verify ${n}`);
+  out(`When you stop, even for today: lab end ${n}. Closing the browser does not stop the cost.`);
+  return EXIT.OK;
+}
+
+async function cmdEnd({ args, flags }) {
+  const n = stageNumber(args[0]);
+  const config = requireConfig();
+  const { stage } = requireLaunch(n);
+  const aws = awsFor(config);
+  const name = launchStackName(n);
+  const status = await stackStatus(aws, name);
+  if (!status) {
+    out(`No stage ${n} lab is running in ${config.region} (no stack ${name}).`);
+    out(`If you built the stage on your own servers, use lab cleanup ${n}. To see what is still there: lab leftovers`);
+    return EXIT.OK;
+  }
+  if (/_IN_PROGRESS$/.test(status) && status !== "DELETE_IN_PROGRESS") {
+    throw new LabExit(EXIT.GUARD, `Stack ${name} is still working (${status}). Wait a few minutes, then run this again.`);
+  }
+  // Later stages build on this one; their resources would block the deletion half-way.
+  const later = [];
+  const next = findStage(n + 1);
+  if (next) later.push(...(await findLeftovers(aws, [{ n: n + 1, stage: next }])));
+  if (later.length) {
+    throw new LabExit(EXIT.GUARD, `Stage ${n + 1} still uses this lab: ${later.map((f) => f.what).join(", ")}. Run lab cleanup ${n + 1} first, then lab end ${n}.`);
+  }
+
+  out(`This ends the stage ${n} lab and deletes, for good:`);
+  for (const item of describeCleanup(stage)) out(`  what you built: ${item}`);
+  out(`  the starting point: stack ${name}, with its servers and its database, and all tasks in it`);
+  if (!(await confirm("Delete them?", flags))) return EXIT.GUARD;
+
+  const problems = await cleanupHandMade(aws, stage, n);
+  if (problems.length) {
+    out("Some of what you built could not be deleted, so the starting point is still there too:");
+    for (const p of problems) out(`  - ${p}`);
+    out(`Fix these in the console, then run lab end ${n} again. Until then it still costs money.`);
+    return EXIT.FAILED;
+  }
+  try {
+    await deleteStack(aws, name);
+  } catch (error) {
+    if (!(error instanceof AwsError)) throw error;
+    const reason = await failureReason(aws, name);
+    out(`Stack ${name} was not fully deleted. ${reason || error.message}`);
+    out(`Something you added by hand probably still uses it. Delete that in the console, then run lab end ${n} again. Until then it may still cost money.`);
+    return EXIT.FAILED;
+  }
+  const state = loadState();
+  delete stageState(state, n).launchedAt;
+  saveState(state);
+  out("");
+  // The lab is gone by now, so a survey that fails must not look like a failed clean-up.
+  const left = await findLeftovers(aws, listStages().reverse().map((k) => ({ n: k, stage: findStage(k) }))).catch(() => null);
+  const hourly = (left || []).filter((f) => f.billing === HOURLY);
+  if (!left) {
+    out("Lab ended. The check for other course resources did not finish, so run: lab leftovers");
+  } else if (hourly.length) {
+    out("The lab is gone. These other course resources still cost money every hour:");
+    for (const f of hourly) out(`  stage ${pad(f.stage)}  ${f.what}`);
+  } else {
+    out("Lab ended. No course resource that bills by the hour is left in this Region.");
+  }
+  if (await findVpc(aws).catch(() => null)) out("Your own tt-vpc is still there (it is free). For your own servers again, add HTTP 80 from 0.0.0.0/0 back to tt-web-sg if you removed it.");
+  out("To see everything that is left, free resources included: lab leftovers");
   return EXIT.OK;
 }
 
@@ -569,7 +711,12 @@ async function cmdCleanup({ args, flags }) {
     const problems = [];
     // Incident stacks first, then hand-made resources (newest stage first), then other stacks, checkpoint last.
     for (const s of stacks.filter((s) => /-breakfix$/.test(s.StackName))) await deleteStack(aws, s.StackName);
-    for (const n of stageNumbers) problems.push(...(await cleanupHandMade(aws, findStage(n), n)));
+    for (const n of stageNumbers) {
+      problems.push(...(await cleanupHandMade(aws, findStage(n), n)));
+      // A launched lab may live in the learner's own VPC, so it goes before the older stages do.
+      const lab = stacks.findIndex((s) => s.StackName === launchStackName(n));
+      if (lab >= 0) await deleteStack(aws, stacks.splice(lab, 1)[0].StackName);
+    }
     // Listed again: a stage's own clean-up may have deleted its stack already.
     const rest = (await liveStacks(aws)).filter((s) => !/-breakfix$/.test(s.StackName) && s.StackName !== "tt-checkpoint");
     for (const s of rest) await deleteStack(aws, s.StackName);
@@ -651,6 +798,8 @@ const HELP = `lab: course lab helper (${"version"})
   lab variant NN                 show your variant card again
   lab verify NN [--breakfix]     check your work (read-only)
   lab report NN|all [--breakfix] [--redact-ip]   Markdown report for reviews
+  lab launch NN                  build the starting point of stage NN's lab   (creates resources)
+  lab end NN                     delete that lab, your part included          (deletes resources)
   lab checkpoint NN              build everything up to the end of stage NN   (creates resources)
   lab breakfix NN [incident]     start an incident lab                        (creates resources)
   lab cleanup NN [--breakfix]    delete what stage NN created                 (deletes resources)
@@ -663,7 +812,7 @@ Commands that create or delete resources ask first; --yes skips the question.`;
 const COMMANDS = {
   init: cmdInit, doctor: cmdDoctor, start: cmdStart, variant: cmdVariant, verify: cmdVerify,
   report: cmdReport, checkpoint: cmdCheckpoint, breakfix: cmdBreakfix, cleanup: cmdCleanup,
-  leftovers: cmdLeftovers,
+  leftovers: cmdLeftovers, launch: cmdLaunch, end: cmdEnd,
 };
 
 export async function main(argv) {

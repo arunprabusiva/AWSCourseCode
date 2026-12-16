@@ -52,6 +52,14 @@ cd aws-course
 ./lab cleanup 5      # delete what the stage created
 ```
 
+Stage 16 can also build its starting point for you (a running app and its database), and take
+everything away again when you stop:
+
+```bash
+./lab launch 16      # creates the servers and database the lab starts from; asks first
+./lab end 16         # deletes them, and what you built in the lab
+```
+
 `./lab verify` covers stages 2, 3 and 5 to 28, and `./lab report all` lists them all in one table.
 Stages 0, 1 and 4 have no check: they create nothing in AWS. Stages 9, 12 and 24 also look at your public
 fork: tell the tool once with `./lab init --github <your GitHub name>`. Stages 15, 20 and 24 end by

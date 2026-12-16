@@ -104,6 +104,19 @@ test("cleanup --all deletes the stage 20 stack once", async () => {
   assert.equal(calls().filter((c) => c[1] === "delete-stack").length, 1);
 });
 
+test("cleanup --all deletes a launched lab and the stage 20 stack once each, newest stage first", async () => {
+  const live = (...names) => ({ StackSummaries: names.map((StackName) => ({ StackName, StackStatus: "CREATE_COMPLETE" })) });
+  fake([
+    { match: ["cloudformation", "list-stacks"], times: 2, response: live("tt-s16-lab", "tt-test-network") },
+    { match: ["cloudformation", "delete-stack"], text: "" },
+    { match: ["cloudformation", "wait"], text: "" },
+    ...empty,
+  ]);
+  assert.equal(await main(["cleanup", "--all", "--yes"]), 0, box.printed);
+  const deleted = calls().filter((c) => c[1] === "delete-stack").map((c) => c[c.indexOf("--stack-name") + 1]);
+  assert.deepEqual(deleted, ["tt-test-network", "tt-s16-lab"]);
+});
+
 test("cleanup retries a security group that is still in use, then gives up with the reason", async () => {
   fake([
     { match: ["resourcegroupstaggingapi", "get-resources"], response: { ResourceTagMappingList: [] } },
