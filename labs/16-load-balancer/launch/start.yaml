@@ -343,6 +343,8 @@ Resources:
           curl -fsSL --retry 5 -o thendral-api.service "$CODE/thendral-api.service"
           curl -fsSL --retry 5 -o thendral-api.service.d/rds-secret.conf "$CODE/rds-secret.conf"
           curl -fsSL --retry 5 -o /etc/nginx/conf.d/thendral.conf "$CODE/nginx.conf"
+          # v14.0 listens on IPv4 only, and "localhost" can mean IPv6.
+          sed -i 's/listen 80 default_server;/& listen [::]:80 default_server;/' /etc/nginx/conf.d/thendral.conf
           curl -fsSL --retry 5 -o /opt/thendral/fetch-config.py "$CODE/fetch-config.py"
           # This lab keeps its settings under /tt/lab16, so it never touches your /tt/prod ones.
           sed -i 's#/tt/prod/#/tt/lab16/#g' /opt/thendral/fetch-config.py
