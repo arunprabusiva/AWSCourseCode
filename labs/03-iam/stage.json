@@ -1,0 +1,18 @@
+{
+  "stage": 3,
+  "slug": "iam",
+  "title": "IAM: who may do what",
+  "summary": "You sign in as yourself with MFA; tt-readonly gives ReadOnlyAccess only and karthik-demo gets access through it; tt-ec2-ssm-role trusts only EC2 and has AmazonSSMManagedInstanceCore.",
+  "lessonKey": "s03-iam-lab",
+  "requires": [
+    2
+  ],
+  "costClass": "free",
+  "creates": [
+    "tt-readonly",
+    "karthik-demo",
+    "tt-ec2-ssm-role"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

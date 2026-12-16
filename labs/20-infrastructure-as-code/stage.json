@@ -1,0 +1,14 @@
+{
+  "stage": 20,
+  "slug": "infrastructure-as-code",
+  "title": "Infrastructure as code",
+  "summary": "The stack tt-test-network is complete with 10.30.0.0/16, was deleted and rebuilt at least once, and has no drift and no waiting change set. Verify before the final delete-stack.",
+  "lessonKey": "s20-cfn-lab",
+  "requires": [],
+  "costClass": "free",
+  "creates": [
+    "tt-test-network"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

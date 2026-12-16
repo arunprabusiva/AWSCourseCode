@@ -29,6 +29,10 @@ const empty = [
   { match: ["s3api", "head-bucket"], error: "Not Found", code: "404" },
   { match: ["deploy", "get-application"], error: "x", code: "ApplicationDoesNotExistException" },
   { match: ["iam", "get-role"], error: "x", code: "NoSuchEntity" },
+  { match: ["iam", "get-user"], error: "x", code: "NoSuchEntity" },
+  { match: ["iam", "get-group"], error: "x", code: "NoSuchEntity" },
+  { match: ["efs", "describe-file-systems"], response: { FileSystems: [] } },
+  { match: ["s3api", "list-buckets"], response: { Buckets: [] } },
   { match: ["ecs", "describe-services"], error: "x", code: "ClusterNotFoundException" },
   { match: ["ecs", "describe-clusters"], response: { clusters: [] } },
   { match: ["logs", "describe-log-groups"], response: { logGroups: [] } },
@@ -68,6 +72,36 @@ test("leftovers finds untagged resources by name, says how each is billed, and o
   assert.ok(p.indexOf("stage 25") < p.indexOf("stage 14"), "newest stage first");
   assert.equal(p.split("tt-web-1 (i-1").length - 1, 1, "a resource several stages name is listed once");
   assert.ok(!calls().some((c) => /^(delete|terminate|deregister|remove|update|modify|revoke|detach)/.test(c[1])), "leftovers never changes anything");
+});
+
+test("leftovers finds the storage lab, the IAM lab and the stage 20 stack, each once", async () => {
+  fake([
+    { match: ["efs", "describe-file-systems"], response: { FileSystems: [{ Name: "storage-lab-efs", FileSystemId: "fs-1" }, { Name: "payroll", FileSystemId: "fs-9" }] } },
+    { match: ["s3api", "list-buckets"], response: { Buckets: [{ Name: "meera-storage-lab-48213" }, { Name: "payroll" }] } },
+    { match: ["iam", "get-user"], response: { User: {} } },
+    { match: ["iam", "get-group"], response: { Users: [] } },
+    { match: ["cloudformation", "list-stacks"], response: { StackSummaries: [{ StackName: "tt-test-network", StackStatus: "CREATE_COMPLETE" }] } },
+    ...empty,
+  ]);
+  assert.equal(await main(["leftovers"]), 1);
+  const p = box.printed;
+  assert.match(p, /stage 15 {2}EFS file system storage-lab-efs \(fs-1\) {2}\[storage, billed monthly\]/);
+  assert.match(p, /stage 15 {2}bucket meera-storage-lab-48213 {2}\[storage, billed monthly\]/);
+  assert.match(p, /stage 03 {2}IAM user karthik-demo {2}\[free\]/);
+  assert.match(p, /stage 03 {2}IAM group tt-readonly {2}\[free\]/);
+  assert.equal(p.split("tt-test-network").length - 1, 1);
+  assert.ok(!p.includes("payroll"));
+});
+
+test("cleanup --all deletes the stage 20 stack once", async () => {
+  fake([
+    { match: ["cloudformation", "list-stacks"], times: 2, response: { StackSummaries: [{ StackName: "tt-test-network", StackStatus: "CREATE_COMPLETE" }] } },
+    { match: ["cloudformation", "delete-stack"], text: "" },
+    { match: ["cloudformation", "wait"], text: "" },
+    ...empty,
+  ]);
+  assert.equal(await main(["cleanup", "--all", "--yes"]), 0, box.printed);
+  assert.equal(calls().filter((c) => c[1] === "delete-stack").length, 1);
 });
 
 test("cleanup retries a security group that is still in use, then gives up with the reason", async () => {

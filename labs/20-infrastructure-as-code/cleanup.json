@@ -1,0 +1,10 @@
+{
+  "steps": [
+    {
+      "type": "stacks",
+      "names": [
+        "tt-test-network"
+      ]
+    }
+  ]
+}

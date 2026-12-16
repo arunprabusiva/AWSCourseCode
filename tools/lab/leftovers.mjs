@@ -172,6 +172,27 @@ export const FINDERS = {
     const c = await orNull(aws, ["eks", "describe-cluster", "--name", s.cluster], ["ResourceNotFoundException"]);
     return c ? [item(`EKS cluster ${s.cluster} (${c.cluster?.status}; its nodes and NAT gateway are extra)`, HOURLY, PRICES.eksCluster)] : [];
   },
+  async users(aws, s) {
+    const found = [];
+    for (const name of s.names) if (await orNull(aws, ["iam", "get-user", "--user-name", name], ["NoSuchEntity"])) found.push(item(`IAM user ${name}`, FREE));
+    return found;
+  },
+  async groups(aws, s) {
+    const found = [];
+    for (const name of s.names) if (await orNull(aws, ["iam", "get-group", "--group-name", name], ["NoSuchEntity"])) found.push(item(`IAM group ${name}`, FREE));
+    return found;
+  },
+  async efs(aws, s) {
+    const out = await aws(["efs", "describe-file-systems"]);
+    return (out.FileSystems || []).filter((f) => s.names.includes(f.Name)).map((f) => item(`EFS file system ${f.Name} (${f.FileSystemId})`, STORAGE));
+  },
+  async labBuckets(aws, s) {
+    const out = await aws(["s3api", "list-buckets"]);
+    return (out.Buckets || []).filter((b) => b.Name.includes(s.contains)).map((b) => item(`bucket ${b.Name}`, STORAGE));
+  },
+  async stacks() {
+    return []; // lab leftovers lists every tt- stack itself
+  },
   async note() {
     return [];
   },
