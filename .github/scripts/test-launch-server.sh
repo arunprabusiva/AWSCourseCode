@@ -36,6 +36,8 @@ RUN dnf install -y systemd shadow-utils python3 tar && dnf clean all
 COPY aws /usr/bin/aws
 COPY cfn-signal /opt/aws/bin/cfn-signal
 COPY user-data.sh /root/user-data.sh
+# Docker runs the network here, so waiting for networkd only delays every service by two minutes.
+RUN systemctl mask systemd-networkd-wait-online.service
 RUN chmod 755 /usr/bin/aws /opt/aws/bin/cfn-signal
 CMD ["/sbin/init"]
 DOCKER
@@ -61,5 +63,9 @@ docker exec lab-db psql -U postgres -d tasks -tAc 'select count(*) from tasks' |
 # A server built from this one's image starts the app by itself: a restart must bring it back.
 docker restart lab-web >/dev/null
 for _ in $(seq 30); do docker exec lab-web curl -fsS http://localhost/api/health >/dev/null 2>&1 && break; sleep 2; done
-docker exec lab-web curl -fsS http://localhost/api/info | grep -q '"storage":"postgres"'
+if ! docker exec lab-web curl -fsS http://localhost/api/info | grep -q '"storage":"postgres"'; then
+  docker exec lab-web systemctl list-jobs --no-pager || true
+  docker exec lab-web systemctl status nginx thendral-api --no-pager || true
+  exit 1
+fi
 echo "The stage 16 starting server installs, stores tasks in PostgreSQL and survives a restart."
