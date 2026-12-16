@@ -164,6 +164,10 @@ const emptyAccount = [
   { match: ["cloudfront", "list-distributions"], response: {} },
   { match: ["wafv2", "list-web-acls"], response: {} },
   { match: ["eks", "describe-cluster"], ...missing("ResourceNotFoundException") },
+  { match: ["iam", "get-user"], ...missing("NoSuchEntity") },
+  { match: ["iam", "get-group"], ...missing("NoSuchEntity") },
+  { match: ["efs", "describe-file-systems"], response: { FileSystems: [] } },
+  { match: ["s3api", "list-buckets"], response: { Buckets: [] } },
 ];
 const deletes = [{ match: ["cloudformation", "delete-stack"], text: "" }, { match: ["cloudformation", "wait"], text: "" }];
 

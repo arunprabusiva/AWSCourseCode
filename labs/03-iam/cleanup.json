@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "type": "users",
+      "names": [
+        "karthik-demo"
+      ]
+    },
+    {
+      "type": "groups",
+      "names": [
+        "tt-readonly"
+      ]
+    },
+    {
+      "type": "roles",
+      "names": [
+        "tt-ec2-ssm-role"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "stage": 2,
+  "slug": "safe-account",
+  "title": "A safe AWS account",
+  "summary": "The root user has MFA and no access keys; the monthly cost budget tt-monthly warns on forecast and on actual spending, and every alert has a recipient.",
+  "lessonKey": "s02-console-tour",
+  "requires": [],
+  "costClass": "free",
+  "creates": [
+    "tt-monthly"
+  ],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

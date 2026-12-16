@@ -1,0 +1,15 @@
+{
+  "stage": 12,
+  "slug": "config-management",
+  "title": "Configuration management",
+  "summary": "Run Command shows the playbook's upload limit on every web server, upload_limit: 20m reached your fork's main through a pull request, and tt-web-sg still has no rule for port 22.",
+  "lessonKey": "s12-lab",
+  "requires": [
+    9,
+    10
+  ],
+  "costClass": "small",
+  "creates": [],
+  "breakfix": false,
+  "minLabVersion": "1.1.0"
+}

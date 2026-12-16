@@ -105,6 +105,24 @@ jobs:
           sleep 5
           curl -fsS http://localhost:8080/api/health
           curl -fsS http://localhost:8080/api/info | grep -q '"storage":"postgres"'
+      - name: Do the stage 24 lab, then run its real checks (lab verify 24)
+        run: |
+          docker tag tt-api:local tt-api:v2
+          kind load docker-image tt-api:v2 --name tt
+          kubectl scale deploy/tt-api --replicas=3
+          kubectl set image deploy/tt-api api=tt-api:v2
+          kubectl rollout status deploy/tt-api --timeout=180s
+          kubectl set image deploy/tt-api api=tt-api:does-not-exist
+          sleep 10
+          mkdir -p .lab && echo '{"region":"none","accountId":"000000000000","cohort":"ci"}' > .lab/config.json
+          # While the broken release is stuck, the check must say so.
+          node lab verify 24 | tee stuck.txt || true
+          grep -q 'FAIL  s24.api.three-ready' stuck.txt
+          kubectl rollout undo deploy/tt-api
+          kubectl rollout status deploy/tt-api --timeout=180s
+          node lab verify 24 | tee done.txt || true
+          # Everything on the cluster passes; s24.fork.replicas needs a learner's fork, which CI has not.
+          test "$(grep -c 'PASS  s24' done.txt)" = 6
       - name: Validate the EKS manifests (stage 25)
         run: |
           docker run --rm -v "$PWD/k8s/eks:/m" ghcr.io/yannh/kubeconform:latest \
