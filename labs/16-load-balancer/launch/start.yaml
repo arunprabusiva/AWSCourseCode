@@ -1,0 +1,371 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Starting point for the stage 16 lab (two servers behind a load balancer):
+  tt-web-1 running Thendral Tasks against tt-db on Amazon RDS, in tt-vpc.
+  Uses the learner's own tt-vpc and tt-ec2-ssm-role when they exist, and
+  creates them when they do not. Created by `lab launch 16`, deleted by
+  `lab end 16`. Cost class: small (one t3.micro, one db.t4g.micro, one
+  public IPv4 address, 28 GB of storage and one secret).
+
+# W1030: the ID parameters are empty by default, and used only when VpcId is given.
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks: [W1030]
+
+Parameters:
+  VpcId:
+    Type: String
+    Default: ""
+    Description: An existing tt-vpc to use. Leave empty to create the network.
+  PublicSubnetAId:
+    Type: String
+    Default: ""
+    Description: tt-public-a, when VpcId is given.
+  PrivateSubnetIds:
+    Type: String
+    Default: ""
+    Description: tt-private-a and tt-private-b, comma separated, when VpcId is given.
+  WebSecurityGroupId:
+    Type: String
+    Default: ""
+    Description: tt-web-sg, when VpcId is given.
+  DbSecurityGroupId:
+    Type: String
+    Default: ""
+    Description: tt-db-sg, when VpcId is given.
+  AddDbRule:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: With an existing tt-db-sg, true adds PostgreSQL 5432 from tt-web-sg.
+  CreateRole:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: false when the role tt-ec2-ssm-role already exists (stage 3).
+  CreateInstanceProfile:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: false when the instance profile tt-ec2-ssm-role already exists.
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: The VPC's IPv4 range, when the network is created.
+    AllowedPattern: '^\d{1,3}\.\d{1,3}\.0\.0/16$'
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small, t2.micro]
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  NewNetwork: !Equals [!Ref VpcId, ""]
+  NeedsDbRule: !And
+    - !Not [!Condition NewNetwork]
+    - !Equals [!Ref AddDbRule, "true"]
+  NewRole: !Equals [!Ref CreateRole, "true"]
+  NewInstanceProfile: !Equals [!Ref CreateInstanceProfile, "true"]
+
+Resources:
+  Vpc:
+    Condition: NewNetwork
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - { Key: Name, Value: tt-vpc }
+
+  PublicSubnetA:
+    Condition: NewNetwork
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 4, 8]]
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags:
+        - { Key: Name, Value: tt-public-a }
+        - { Key: Tier, Value: public }
+
+  PublicSubnetB:
+    Condition: NewNetwork
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: !Select [1, !Cidr [!Ref VpcCidr, 4, 8]]
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags:
+        - { Key: Name, Value: tt-public-b }
+        - { Key: Tier, Value: public }
+
+  PrivateSubnetA:
+    Condition: NewNetwork
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: !Select [2, !Cidr [!Ref VpcCidr, 4, 8]]
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: tt-private-a }
+        - { Key: Tier, Value: private }
+
+  PrivateSubnetB:
+    Condition: NewNetwork
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: !Select [3, !Cidr [!Ref VpcCidr, 4, 8]]
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: tt-private-b }
+        - { Key: Tier, Value: private }
+
+  InternetGateway:
+    Condition: NewNetwork
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - { Key: Name, Value: tt-igw }
+
+  GatewayAttachment:
+    Condition: NewNetwork
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicRouteTable:
+    Condition: NewNetwork
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: tt-public-rt }
+
+  DefaultRoute:
+    Condition: NewNetwork
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetARoutes:
+    Condition: NewNetwork
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetA
+      RouteTableId: !Ref PublicRouteTable
+
+  PublicSubnetBRoutes:
+    Condition: NewNetwork
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnetB
+      RouteTableId: !Ref PublicRouteTable
+
+  # Private subnets stay on the VPC's main route table (local route only).
+
+  WebSecurityGroup:
+    Condition: NewNetwork
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: tt-web-sg
+      GroupDescription: Thendral Tasks web server
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP from anyone }
+      Tags:
+        - { Key: Name, Value: tt-web-sg }
+
+  DbSecurityGroup:
+    Condition: NewNetwork
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: tt-db-sg
+      GroupDescription: Thendral Tasks database
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WebSecurityGroup, Description: PostgreSQL from the web servers }
+      Tags:
+        - { Key: Name, Value: tt-db-sg }
+
+  # With the learner's own tt-db-sg: let the web servers reach the database.
+  DbRule:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: NeedsDbRule
+    Properties:
+      GroupId: !Ref DbSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref WebSecurityGroupId
+      Description: PostgreSQL from the web servers, stage 16 lab
+
+  Role:
+    Type: AWS::IAM::Role
+    Condition: NewRole
+    Properties:
+      RoleName: tt-ec2-ssm-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: NewInstanceProfile
+    Properties:
+      InstanceProfileName: tt-ec2-ssm-role
+      Roles:
+        - !If [NewRole, !Ref Role, tt-ec2-ssm-role]
+
+  # Read this lab's two settings and the database password, nothing else.
+  ReadConfig:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !If [NewRole, !Ref Role, tt-ec2-ssm-role]
+      PolicyName: tt-lab-16-read-config
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/tt/lab16/*
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !GetAtt Database.MasterUserSecret.SecretArn
+
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for the stage 16 lab
+      SubnetIds: !If
+        - NewNetwork
+        - [!Ref PrivateSubnetA, !Ref PrivateSubnetB]
+        - !Split [",", !Ref PrivateSubnetIds]
+
+  # A throwaway lab database: deleted with the stack, with no final snapshot.
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: tt-db
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: tasks
+      MasterUsername: postgres
+      ManageMasterUserPassword: true
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 1
+      DeleteAutomatedBackups: true
+      DeletionProtection: false
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups:
+        - !If [NewNetwork, !Ref DbSecurityGroup, !Ref DbSecurityGroupId]
+
+  # The description also makes CloudFormation finish the routes and the database rule first:
+  # tt-web-1 waits for this parameter, and needs both. (DependsOn cannot name optional resources.)
+  DbHost:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Description: !Join
+        - " "
+        - - "Stage 16 lab. Network:"
+          - !If [NewNetwork, !Sub "${DefaultRoute} ${PublicSubnetARoutes}", existing]
+          - !If [NeedsDbRule, !Ref DbRule, ""]
+      Name: /tt/lab16/db-host
+      Type: String
+      Value: !GetAtt Database.Endpoint.Address
+
+  DbSecretArn:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /tt/lab16/db-secret-arn
+      Type: String
+      Value: !GetAtt Database.MasterUserSecret.SecretArn
+
+  # Created only when the app answers: the last lines of the user data check it.
+  WebServer1:
+    Type: AWS::EC2::Instance
+    DependsOn: [ReadConfig, DbHost, DbSecretArn]
+    CreationPolicy:
+      ResourceSignal: { Count: 1, Timeout: PT15M }
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !If [NewInstanceProfile, !Ref InstanceProfile, tt-ec2-ssm-role]
+      MetadataOptions: { HttpTokens: required }
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: true
+          SubnetId: !If [NewNetwork, !Ref PublicSubnetA, !Ref PublicSubnetAId]
+          GroupSet:
+            - !If [NewNetwork, !Ref WebSecurityGroup, !Ref WebSecurityGroupId]
+      Tags:
+        - { Key: Name, Value: tt-web-1 }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # Installs Thendral Tasks v14.0, as stages 7 to 14 do by hand.
+          trap '/opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource WebServer1 --region ${AWS::Region}' EXIT
+          set -euo pipefail
+          CODE=https://raw.githubusercontent.com/arunprabusiva/AWSCourseCode/v14.0/app/deploy
+          BUNDLE=https://github.com/arunprabusiva/AWSCourseCode/releases/download/v14.0/thendral-tasks-v14.0.zip
+          SHA=3b5ae0ef7732af0b255339e4d2be2df50557c4405395426814247636a7ceec33
+
+          dnf install -y nginx nodejs20 unzip
+          alternatives --set node /usr/bin/node-20 || true
+          useradd --system --no-create-home --shell /sbin/nologin thendral
+          mkdir -p /opt/thendral /etc/systemd/system/thendral-api.service.d
+
+          curl -fsSL --retry 5 -o /tmp/app.zip "$BUNDLE"
+          echo "$SHA  /tmp/app.zip" | sha256sum -c -
+          unzip -q /tmp/app.zip -d /opt/thendral
+
+          cd /etc/systemd/system
+          curl -fsSL --retry 5 -o thendral-api.service "$CODE/thendral-api.service"
+          curl -fsSL --retry 5 -o thendral-api.service.d/rds-secret.conf "$CODE/rds-secret.conf"
+          curl -fsSL --retry 5 -o /etc/nginx/conf.d/thendral.conf "$CODE/nginx.conf"
+          curl -fsSL --retry 5 -o /opt/thendral/fetch-config.py "$CODE/fetch-config.py"
+          # This lab keeps its settings under /tt/lab16, so it never touches your /tt/prod ones.
+          sed -i 's#/tt/prod/#/tt/lab16/#g' /opt/thendral/fetch-config.py
+          printf '[Service]\nEnvironment=AWS_DEFAULT_REGION=${AWS::Region}\n' > thendral-api.service.d/region.conf
+          chown -R thendral: /opt/thendral
+          chmod 755 /opt/thendral/fetch-config.py
+
+          systemctl daemon-reload
+          systemctl enable nginx thendral-api
+          systemctl restart nginx
+          systemctl start thendral-api || true
+          # systemd retries a failed start every few seconds; give it five minutes.
+          for i in $(seq 60); do
+            if curl -fsS http://localhost/api/health; then break; fi
+            sleep 5
+          done
+          curl -fsS http://localhost/api/info | grep -q '"storage":"postgres"'
+          curl -fsS -X POST http://localhost/api/tasks -d '{"title":"Survive a server failure (stage 16)"}'
+
+Outputs:
+  AppUrl:
+    Description: Thendral Tasks on tt-web-1
+    Value: !Sub http://${WebServer1.PublicIp}
+  NetworkCreated:
+    Description: Whether this stack created tt-vpc
+    Value: !If [NewNetwork, "yes", "no"]

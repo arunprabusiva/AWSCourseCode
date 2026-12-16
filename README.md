@@ -52,6 +52,14 @@ cd aws-course
 ./lab cleanup 5      # delete what the stage created
 ```
 
+Stage 16 can also build its starting point for you (a running app and its database), and take
+everything away again when you stop:
+
+```bash
+./lab launch 16      # creates the servers and database the lab starts from; asks first
+./lab end 16         # deletes them, and what you built in the lab
+```
+
 Every lab says what it costs before it creates anything. Labs marked **Watch**
 are walkthroughs only: nothing is created in your account.
 
