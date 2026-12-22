@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: API dependencies
         run: npm ci
         working-directory: app/api
@@ -52,6 +52,8 @@ jobs:
           ansible-playbook --syntax-check -i config/inventory.ini config/web.yml
       - name: Shell scripts
         run: shellcheck $(git ls-files '*.sh')
+      - name: The image scan gate of deploy-ecs (no AWS)
+        run: .github/scripts/test-check-image-scan.sh
       - name: Python scripts compile
         run: python -m py_compile app/deploy/fetch-config.py
 

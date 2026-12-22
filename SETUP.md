@@ -1,7 +1,7 @@
 # Setup
 
 You need a terminal that is signed in to **your** AWS account as your admin
-user (never the root user), with Node.js 20+, AWS CLI v2 and git. Pick one of
+user (never the root user), with Node.js 24, AWS CLI v2 and git. Pick one of
 the two options below. You only do this once.
 
 ## Option 1 (recommended): AWS CloudShell
@@ -33,7 +33,7 @@ clone stays there. Always open CloudShell in the same Region.
 
 ## Option 2: your own terminal
 
-1. Install [Node.js 20 or later](https://nodejs.org/), [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and git.
+1. Install [Node.js 24](https://nodejs.org/), [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and git.
 2. Sign in with IAM Identity Center (stage 3 sets it up; until then the
    course shows a temporary option):
 
