@@ -1,8 +1,8 @@
 // Side lesson: Jenkins. Runs the same tests as .github/workflows/ci.yml.
-// Needs the NodeJS plugin with an installation named node20 (Manage Jenkins → Tools).
+// Needs the NodeJS plugin with an installation named node24 (Manage Jenkins → Tools).
 pipeline {
   agent any
-  tools { nodejs 'node20' }
+  tools { nodejs 'node24' }
   options {
     timeout(time: 15, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '20'))

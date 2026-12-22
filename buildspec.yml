@@ -3,7 +3,7 @@ version: 0.2
 phases:
   install:
     runtime-versions:
-      nodejs: 20
+      nodejs: 24
   build:
     commands:
       - cd app/api && npm ci && npm test && npm ci --omit=dev && cd ../..

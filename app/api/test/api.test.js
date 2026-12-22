@@ -1,4 +1,4 @@
-// Smoke tests for the API. Run with: npm test (Node.js 20+, no dependencies).
+// Smoke tests for the API. Run with: npm test (Node.js 24, no dependencies).
 const { test, before, after } = require("node:test");
 const assert = require("node:assert");
 const { spawn } = require("node:child_process");

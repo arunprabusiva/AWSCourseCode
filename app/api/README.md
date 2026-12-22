@@ -1,7 +1,7 @@
 # Thendral Tasks API
 
 The REST API of **Thendral Tasks**, the todo app you take from your laptop to
-production on AWS in *AWS from Zero to Production*. Node.js 20+.
+production on AWS in *AWS from Zero to Production*. Node.js 24.
 
 ## Run it
 

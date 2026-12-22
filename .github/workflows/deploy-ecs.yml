@@ -1,4 +1,4 @@
-# Stage 23: build the image, push it to ECR, and roll it out to the ECS service.
+# Stage 23: test, build the image, push it to ECR, read its scan, and roll it out to the ECS service.
 # It runs only in a fork that has set the repository variables AWS_DEPLOY_ROLE_ARN,
 # AWS_REGION and ECS_CLUSTER (see deploy/ecs/README.md). Setting ECS_CLUSTER also makes
 # stage 21's deploy.yml (CodeDeploy) stand down, so each push deploys once, to ECS.
@@ -15,8 +15,26 @@ permissions:
 concurrency: production
 
 jobs:
-  deploy:
+  test:
     if: vars.ECS_CLUSTER != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: API tests
+        run: npm ci && npm test
+        working-directory: app/api
+      - name: Known problems in the API's packages
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: app/api
+      - name: Frontend tests
+        run: npm ci && npm test
+        working-directory: app/frontend
+
+  deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -36,6 +54,10 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Stop if the image scan finds critical problems
+        env:
+          ALLOW_CRITICAL: ${{ vars.ALLOW_CRITICAL_FINDINGS }}
+        run: .github/scripts/check-image-scan.sh tt-api "$VERSION"
       - name: The current task definition
         run: |
           aws ecs describe-task-definition --task-definition tt-api --query taskDefinition > task-definition.json

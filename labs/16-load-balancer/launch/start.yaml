@@ -330,8 +330,8 @@ Resources:
           BUNDLE=https://github.com/arunprabusiva/AWSCourseCode/releases/download/v14.0/thendral-tasks-v14.0.zip
           SHA=3b5ae0ef7732af0b255339e4d2be2df50557c4405395426814247636a7ceec33
 
-          dnf install -y nginx nodejs20 unzip
-          alternatives --set node /usr/bin/node-20 || true
+          dnf install -y nginx nodejs24 unzip
+          alternatives --set node /usr/bin/node-24 || true
           useradd --system --no-create-home --shell /sbin/nologin thendral
           mkdir -p /opt/thendral /etc/systemd/system/thendral-api.service.d
 

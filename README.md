@@ -28,7 +28,7 @@ See [RELEASES.md](RELEASES.md).
 
 ## Run the app on your computer (stage 4)
 
-You need [Node.js 20 or later](https://nodejs.org/).
+You need [Node.js 24](https://nodejs.org/).
 
 ```bash
 cd app/frontend && npm install && npm run build   # builds the React app into dist/
